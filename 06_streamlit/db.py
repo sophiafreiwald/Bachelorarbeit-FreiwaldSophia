@@ -212,34 +212,6 @@ def _fakten_in_ci_besonderheiten(conn):
 # Baby Boomer (1946–1964) = 62–80. Gespeichert, angezeigt und an die KI übergeben wird überall dieselbe Angabe.
 ALTERSGRUPPEN = ["14–31 Jahre", "32–46 Jahre", "47–61 Jahre", "62–80 Jahre", "Keine bestimmte Altersgruppe"]
 
-ALTER_ALT = {
-    "13–17-Jährige": ["14–31 Jahre"], "13–17": ["14–31 Jahre"], "18–29": ["14–31 Jahre"],
-    "30–49": ["32–46 Jahre", "47–61 Jahre"], "50–64": ["47–61 Jahre"], "65+": ["62–80 Jahre"],
-    "Generation Z (1995–2012)": ["14–31 Jahre"], "Millennials (1980–1994)": ["32–46 Jahre"],
-    "Generation X (1965–1979)": ["47–61 Jahre"], "Baby Boomer (1946–1964)": ["62–80 Jahre"],
-    "Keine bestimmte Generation": ["Keine bestimmte Altersgruppe"],
-}
-
-
-def _altersgruppen_vereinheitlichen(conn):
-    """Ersetzt im Zielgruppen-Text („Altersgruppen: …; Wer: …“) frühere Angaben durch die aktuellen
-    Altersgruppen. Bereits umgestellte Angaben bleiben unverändert."""
-    for row in conn.execute("SELECT user_id, zielgruppe FROM profiles WHERE zielgruppe LIKE 'Altersgruppen:%'"
-                            " OR zielgruppe LIKE '%; Altersgruppen:%'").fetchall():
-        teile = (row["zielgruppe"] or "").split("; ")
-        geaendert = False
-        for i, teil in enumerate(teile):
-            if not teil.startswith("Altersgruppen:"):
-                continue
-            werte = [w.strip() for w in teil.split(":", 1)[1].split(",") if w.strip()]
-            neu = [g for w in werte for g in ALTER_ALT.get(w, [w])]
-            neu = [g for g in ALTERSGRUPPEN if g in neu] + [w for w in dict.fromkeys(neu) if w not in ALTERSGRUPPEN]
-            if neu != werte:
-                teile[i] = "Altersgruppen: " + ", ".join(neu)
-                geaendert = True
-        if geaendert:
-            conn.execute("UPDATE profiles SET zielgruppe = ? WHERE user_id = ?", ("; ".join(teile), row["user_id"]))
-
 
 def _migrate_profiles_schema(conn):
     vorhandene_spalten = {row["name"] for row in conn.execute("PRAGMA table_info(profiles)")}
@@ -252,7 +224,6 @@ def _migrate_profiles_schema(conn):
         _fakten_in_ci_besonderheiten(conn)
     if "standort" in vorhandene_spalten:  # Ort aus dem alten Feld übernehmen, falls noch leer
         conn.execute("UPDATE profiles SET ort = standort WHERE COALESCE(ort, '') = '' AND COALESCE(standort, '') != ''")
-    _altersgruppen_vereinheitlichen(conn)
     for spalte in _ENTFERNTE_PROFIL_SPALTEN:
         if spalte in vorhandene_spalten:
             conn.execute(f"ALTER TABLE profiles DROP COLUMN {spalte}")
