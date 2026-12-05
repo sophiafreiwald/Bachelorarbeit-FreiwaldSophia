@@ -2022,7 +2022,6 @@ ZIELGRUPPE_FELDER = [("alter", "Altersgruppen"), ("wer", "Wer"), ("warum", "Waru
 # Altersgruppen aus den Generationen der Arbeit abgeleitet (siehe db.ALTERSGRUPPEN)
 ALTER_KEINE = "Keine bestimmte Altersgruppe"
 ALTERSGRUPPEN = db.ALTERSGRUPPEN
-ALTER_ALT = db.ALTER_ALT  # frühere Angaben in bereits gespeicherten Profilen
 
 
 def leitfragen_text(teile: dict, felder: list) -> str:
@@ -2159,8 +2158,8 @@ def profil_felder(profile: dict) -> dict:
     st.markdown("##### Zielgruppe & Ansprache")
     st.caption("Beschreib eure Zielgruppe so genau wie möglich.")
     zg = leitfragen_aufteilen(profile.get("zielgruppe", ""), ZIELGRUPPE_FELDER, "wer")
-    alter_vorher = [g for a in zg.get("alter", "").split(",") for g in ALTER_ALT.get(a.strip(), [a.strip()])]
-    alter_vorher = [a for a in ALTERSGRUPPEN if a in alter_vorher]  # ohne Doppelte, feste Reihenfolge
+    alter_vorher = [a.strip() for a in zg.get("alter", "").split(",")]
+    alter_vorher = [a for a in ALTERSGRUPPEN if a in alter_vorher]  # feste Reihenfolge
     alter = st.pills("Welche Altersgruppen sollen angesprochen werden? * (mehrere möglich)", ALTERSGRUPPEN,
                      selection_mode="multi", default=alter_vorher)
     zg["alter"] = ", ".join(alter or [])
