@@ -1,17 +1,3 @@
-"""Prompt-Architektur der Content-Engine: alle Anweisungen an die Sprach- und Bildmodelle.
-Übersicht (in der Reihenfolge, in der die App die Prompts aufruft)
-  0. VORBEREITUNG        – Website-Tonalität auslesen (einmalig im Profil); Ergebnis fließt als Eingabe in 2 ein
-  1. DIALOG              – Frage „thema“ (KI), Wirkung/Art des Beitrags (feste Auswahl), Klärung, Auswertung
-                           freier Antworten
-  2. POST_GENERIERUNG    – EIN Gesamtprompt nach der letzten Dialogfrage (Rahmenmodell, Werbebotschaft,
-                           Bildgestaltung); 2b Ideen (Inhaltsart „Nur Idee“)
-  3. QUALITÄTSSICHERUNG  – je Beitrag vor der Anzeige: 3a Selbstprüfung (Feedback) → 3b Überarbeiten
-     TEXT                  → 3c Kürzen (nur bei überschrittenem Zeichenlimit) → 3d Anrede-Korrektur (nur bei Verstoß)
-  4. BILDERSTELLUNG      – zusammengesetzte Endform für das Bildmodell (parallel zu 3)
-  5. FAKTENCHECK         – vor der Freigabe
-  B. VERGLEICHSVARIANTE  – naiver Prompt für den A/B-Test (Variante B)
-"""
-
 import datetime
 import json
 import re
