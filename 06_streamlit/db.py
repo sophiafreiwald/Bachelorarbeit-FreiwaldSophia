@@ -211,7 +211,7 @@ def _fakten_in_ci_besonderheiten(conn):
 # Generation Z (1995–2012) = 14–31, Millennials (1980–1994) = 32–46, Generation X (1965–1979) = 47–61,
 # Baby Boomer (1946–1964) = 62–80. Gespeichert, angezeigt und an die KI übergeben wird überall dieselbe Angabe.
 ALTERSGRUPPEN = ["14–31 Jahre", "32–46 Jahre", "47–61 Jahre", "62–80 Jahre", "Keine bestimmte Altersgruppe"]
-# Frühere Angaben (alte Altersgruppen bzw. Generationen) → neue Altersgruppe(n)
+
 ALTER_ALT = {
     "13–17-Jährige": ["14–31 Jahre"], "13–17": ["14–31 Jahre"], "18–29": ["14–31 Jahre"],
     "30–49": ["32–46 Jahre", "47–61 Jahre"], "50–64": ["47–61 Jahre"], "65+": ["62–80 Jahre"],

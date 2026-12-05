@@ -95,7 +95,7 @@ WEBSITE_TONALITAET_SYSTEM = (
 # Zieloptionen = psychographische Ziele nach Meffert et al. (2019)
 ZIEL_OPTIONEN = ["Bekanntheit", "Produktwissen", "Einstellung", "Kauf- und Wiederkaufabsicht"]
 
-# Wirkungsebenen der Marketingkommunikation nach Bruhn (2014). Jede Ebene bestimmt die passenden
+# Wirkungsziele der Marketingkommunikation nach Bruhn (2014). Jede Ebene bestimmt die passenden
 # psychographischen Ziele nach Meffert et al. (2019): Bekanntheit + Produktwissen → kognitiv,
 # Einstellung → affektiv, Kauf- und Wiederkaufabsicht → konativ. Angezeigt werden label/text mit Alltagsbeispielen.
 WIRKUNGSEBENEN = {
@@ -335,7 +335,7 @@ def _plattform_format_text(p: dict) -> str:
     v = p.get("plattform_vorgaben") or {}
     return f"{p.get('plattform_format') or 'ig_feed'} ({v.get('plattform', 'Instagram')} {v.get('art', 'Feed')})"
 
-
+# a.) Rahmenmodell
 # Gesamtprompt der Beitragsgenerierung: alle Anweisungen in EINEM Prompt, ausgelöst nach der letzten Dialogfrage.
 # Drei Abschnitte: 1 Rahmenmodell · 2 Werbebotschaft · 3 Bildgestaltung. Das Bildmodell ist ein eigener Aufruf und
 # bekommt die hier erzeugte Bildidee über bild_prompt(). Danach folgen Selbstprüfung (FEEDBACK/UEBERARBEITEN),
