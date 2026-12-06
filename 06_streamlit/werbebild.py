@@ -21,13 +21,13 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 # Muss zu WERBEBILD_VERSION_ERWARTET in app.py passen (erkennt veraltete Dateien)
 VERSION = 23  # 23: Deckkraft der Farbfläche hinter der Headline einstellbar; 22: neutrale Headline ohne CI für Variante B; 21: Kennzeichnung „KI-generiert“ auf KI-Bildern; 19: Story mit CTA-Knopf
 
-# Zielformate in Pixeln (Plattformtabelle der Arbeit): Feed/Karussell 4:5 = 1080 × 1350, 1:1 = 1440 × 1440, Story 9:16 = 1080 × 1920.
+# Zielformate in Pixeln (Plattformtabelle der Arbeit): Feed/Karussell 4:5 = 1080 × 1350, 1:1 = 1080 × 1080, Story 9:16 = 1080 × 1920.
 FORMATE = {
     "ig_feed": (1080, 1350), "ig_karussell": (1080, 1350), "ig_story": (1080, 1920),
     "fb_feed": (1080, 1350), "fb_karussell": (1080, 1350), "fb_story": (1080, 1920),
 }
 # Feed und Karussell: 4:5 oder 1:1 nach Wahl des Unternehmens
-VERHAELTNIS_MASSE = {"4:5": (1080, 1350), "1:1": (1440, 1440)}
+VERHAELTNIS_MASSE = {"4:5": (1080, 1350), "1:1": (1080, 1080)}
 
 SCHRIFT_VERZEICHNIS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 GOOGLE_CACHE = os.path.join(SCHRIFT_VERZEICHNIS, "_google")
@@ -298,7 +298,7 @@ def _logo_einfuegen(bild, logo_pfad, logo_stil, rand):
 # --- Kennzeichnung KI-generierter Bilder ------------------------------
 # Transparenzpflicht nach Art. 50 Abs. 4 KI-Verordnung (EU) 2024/1689 für realistisch wirkende KI-Bilder:
 # sichtbarer Hinweis direkt im Bild, damit er auch beim Teilen erhalten bleibt. Dezent unten rechts;
-# bei Storys oberhalb des Antwortfelds von Instagram/Facebook.
+# bei Storys etwas höher als im Feed (8 % der Bildhöhe über dem unteren Rand).
 KI_KENNZEICHNUNG = "KI-generiert"
 
 
@@ -311,7 +311,7 @@ def _ki_kennzeichnung(bild, schrift_name, schrift_datei, story=False):
     k_b, k_h = tb[2] - tb[0] + 2 * pad_x, tb[3] - tb[1] + 2 * pad_y
     rand = int(min(breite, hoehe) * 0.03)
     x0 = breite - rand - k_b
-    y0 = hoehe - k_h - (int(hoehe * 0.15) if story else rand)
+    y0 = hoehe - k_h - (int(hoehe * 0.08) if story else rand)
     ebene = Image.new("RGBA", bild.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(ebene)
     d.rounded_rectangle([x0, y0, x0 + k_b, y0 + k_h], radius=k_h // 2, fill=(0, 0, 0, 110))
