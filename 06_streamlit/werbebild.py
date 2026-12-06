@@ -298,7 +298,7 @@ def _logo_einfuegen(bild, logo_pfad, logo_stil, rand):
 # --- Kennzeichnung KI-generierter Bilder ------------------------------
 # Transparenzpflicht nach Art. 50 Abs. 4 KI-Verordnung (EU) 2024/1689 für realistisch wirkende KI-Bilder:
 # sichtbarer Hinweis direkt im Bild, damit er auch beim Teilen erhalten bleibt. Dezent unten rechts;
-# bei Storys oberhalb des Antwortfelds von Instagram/Facebook.
+# bei Storys etwas höher als im Feed (8 % der Bildhöhe über dem unteren Rand).
 KI_KENNZEICHNUNG = "KI-generiert"
 
 
@@ -311,7 +311,7 @@ def _ki_kennzeichnung(bild, schrift_name, schrift_datei, story=False):
     k_b, k_h = tb[2] - tb[0] + 2 * pad_x, tb[3] - tb[1] + 2 * pad_y
     rand = int(min(breite, hoehe) * 0.03)
     x0 = breite - rand - k_b
-    y0 = hoehe - k_h - (int(hoehe * 0.15) if story else rand)
+    y0 = hoehe - k_h - (int(hoehe * 0.08) if story else rand)
     ebene = Image.new("RGBA", bild.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(ebene)
     d.rounded_rectangle([x0, y0, x0 + k_b, y0 + k_h], radius=k_h // 2, fill=(0, 0, 0, 110))
