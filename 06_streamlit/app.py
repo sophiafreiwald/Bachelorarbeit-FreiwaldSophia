@@ -548,8 +548,11 @@ def setze_vorschlaege(data, kontext: dict = None):
 #
 # Die App erzeugt die Bilder selbst mit dem OpenAI-Key aus der .env.
 
-# Bildgröße je Seitenverhältnis; werbebild.py schneidet exakt auf 1080×1350, 1080×1080 bzw. 1080×1920 zu.
-BILDGROESSE = {"4:5": "1024x1536", "9:16": "1024x1536", "1:1": "1024x1024"}
+# Bildgröße je Seitenverhältnis: Das Bildmodell erzeugt das Bild direkt im Zielformat und mindestens in der
+# Zielauflösung (Kantenlängen als Vielfache von 16); werbebild.py bringt es exakt auf 1080×1350, 1440×1440
+# bzw. 1080×1920. Lehnt die API eine Größe ab, wird die Standardgröße des Modells verwendet (BILDGROESSE_STANDARD).
+BILDGROESSE = {"4:5": "1152x1440", "9:16": "1152x2048", "1:1": "1440x1440"}
+BILDGROESSE_STANDARD = {"4:5": "1024x1536", "9:16": "1024x1536", "1:1": "1024x1024"}
 
 
 def standard_headline(post: dict, context: dict = None) -> str:
@@ -588,8 +591,18 @@ def generiere_ki_bild(prompt: str, plattform_format: str = "ig_feed", client=Non
     Bewusst Bytes statt URL: OpenAI-Bild-URLs laufen nach ca. 1 Stunde ab. Thread-sicher."""
     client = client or _get_openai_client()
     verhaeltnis = verhaeltnis or PLATTFORM_SPEZIFIKA.get(plattform_format, PLATTFORM_SPEZIFIKA["ig_feed"])["verhaeltnis"]
-    result = client.images.generate(model=OPENAI_IMAGE_MODEL, prompt=prompt, n=1, quality=OPENAI_IMAGE_QUALITY,
-                                    size=BILDGROESSE.get(verhaeltnis, BILDGROESSE["4:5"]))
+    from openai import BadRequestError
+
+    if verhaeltnis not in BILDGROESSE:
+        verhaeltnis = "4:5"
+    try:
+        result = client.images.generate(model=OPENAI_IMAGE_MODEL, prompt=prompt, n=1, quality=OPENAI_IMAGE_QUALITY,
+                                        size=BILDGROESSE[verhaeltnis])
+    except BadRequestError as fehler:  # Größe vom Modell nicht unterstützt -> Standardgröße
+        print(f"Bildgröße {BILDGROESSE[verhaeltnis]} abgelehnt, nutze {BILDGROESSE_STANDARD[verhaeltnis]}: {fehler}",
+              flush=True)
+        result = client.images.generate(model=OPENAI_IMAGE_MODEL, prompt=prompt, n=1, quality=OPENAI_IMAGE_QUALITY,
+                                        size=BILDGROESSE_STANDARD[verhaeltnis])
     bild = result.data[0]
     if getattr(bild, "b64_json", None):
         return base64.b64decode(bild.b64_json), OPENAI_IMAGE_MODEL
