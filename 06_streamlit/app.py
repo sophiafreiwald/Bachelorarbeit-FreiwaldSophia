@@ -598,7 +598,9 @@ def generiere_ki_bild(prompt: str, plattform_format: str = "ig_feed", client=Non
     try:
         result = client.images.generate(model=OPENAI_IMAGE_MODEL, prompt=prompt, n=1, quality=OPENAI_IMAGE_QUALITY,
                                         size=BILDGROESSE[verhaeltnis])
-    except BadRequestError:  # Größe vom Modell nicht unterstützt -> Standardgröße
+    except BadRequestError as fehler:  # Größe vom Modell nicht unterstützt -> Standardgröße
+        print(f"Bildgröße {BILDGROESSE[verhaeltnis]} abgelehnt, nutze {BILDGROESSE_STANDARD[verhaeltnis]}: {fehler}",
+              flush=True)
         result = client.images.generate(model=OPENAI_IMAGE_MODEL, prompt=prompt, n=1, quality=OPENAI_IMAGE_QUALITY,
                                         size=BILDGROESSE_STANDARD[verhaeltnis])
     bild = result.data[0]
