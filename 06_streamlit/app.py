@@ -548,7 +548,7 @@ def setze_vorschlaege(data, kontext: dict = None):
 #
 # Die App erzeugt die Bilder selbst mit dem OpenAI-Key aus der .env.
 
-# Bildgröße je Seitenverhältnis; werbebild.py schneidet exakt auf 1080×1350, 1080×1080 bzw. 1080×1920 zu.
+# Bildgröße je Seitenverhältnis; werbebild.py schneidet exakt auf 1080×1350, 1440×1440 bzw. 1080×1920 zu.
 BILDGROESSE = {"4:5": "1024x1536", "9:16": "1024x1536", "1:1": "1024x1024"}
 
 
