@@ -549,9 +549,9 @@ def setze_vorschlaege(data, kontext: dict = None):
 # Die App erzeugt die Bilder selbst mit dem OpenAI-Key aus der .env.
 
 # Bildgröße je Seitenverhältnis: Das Bildmodell erzeugt das Bild direkt im Zielformat und mindestens in der
-# Zielauflösung (Kantenlängen als Vielfache von 16); werbebild.py bringt es exakt auf 1080×1350, 1440×1440
+# Zielauflösung (Kantenlängen als Vielfache von 16); werbebild.py bringt es exakt auf 1080×1350, 1080×1080
 # bzw. 1080×1920. Lehnt die API eine Größe ab, wird die Standardgröße des Modells verwendet (BILDGROESSE_STANDARD).
-BILDGROESSE = {"4:5": "1152x1440", "9:16": "1152x2048", "1:1": "1440x1440"}
+BILDGROESSE = {"4:5": "1088x1360", "9:16": "1152x2048", "1:1": "1088x1088"}
 BILDGROESSE_STANDARD = {"4:5": "1024x1536", "9:16": "1024x1536", "1:1": "1024x1024"}
 
 

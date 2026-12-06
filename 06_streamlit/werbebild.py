@@ -21,13 +21,13 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 # Muss zu WERBEBILD_VERSION_ERWARTET in app.py passen (erkennt veraltete Dateien)
 VERSION = 23  # 23: Deckkraft der Farbfläche hinter der Headline einstellbar; 22: neutrale Headline ohne CI für Variante B; 21: Kennzeichnung „KI-generiert“ auf KI-Bildern; 19: Story mit CTA-Knopf
 
-# Zielformate in Pixeln (Plattformtabelle der Arbeit): Feed/Karussell 4:5 = 1080 × 1350, 1:1 = 1440 × 1440, Story 9:16 = 1080 × 1920.
+# Zielformate in Pixeln (Plattformtabelle der Arbeit): Feed/Karussell 4:5 = 1080 × 1350, 1:1 = 1080 × 1080, Story 9:16 = 1080 × 1920.
 FORMATE = {
     "ig_feed": (1080, 1350), "ig_karussell": (1080, 1350), "ig_story": (1080, 1920),
     "fb_feed": (1080, 1350), "fb_karussell": (1080, 1350), "fb_story": (1080, 1920),
 }
 # Feed und Karussell: 4:5 oder 1:1 nach Wahl des Unternehmens
-VERHAELTNIS_MASSE = {"4:5": (1080, 1350), "1:1": (1440, 1440)}
+VERHAELTNIS_MASSE = {"4:5": (1080, 1350), "1:1": (1080, 1080)}
 
 SCHRIFT_VERZEICHNIS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 GOOGLE_CACHE = os.path.join(SCHRIFT_VERZEICHNIS, "_google")
