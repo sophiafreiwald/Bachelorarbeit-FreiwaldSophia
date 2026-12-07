@@ -17,8 +17,6 @@ try:
     from dotenv import load_dotenv  
 except ImportError:
     def load_dotenv(pfad: str = None):
-        """Ersatz, falls python-dotenv nicht installiert ist: liest einfache KEY=WERT-Zeilen aus .env.
-        Bereits gesetzte Umgebungsvariablen werden – wie bei python-dotenv – nicht überschrieben."""
         pfad = pfad or os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
         if not os.path.exists(pfad):
             return False
@@ -40,7 +38,6 @@ import werbebild
 
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
-# --- Konfiguration Chat-GPT -------------------------------------------------------
 
 OPENAI_API_KEY = os.environ.get("API_CHATGPT")
 OPENAI_MODEL = "gpt-6-luna"
@@ -52,9 +49,6 @@ GENERIERTE_BILDER_VERZEICHNIS = os.path.join(
 
 db.init_db()
 
-# Prüft, ob app.py und werbebild.py vom selben Stand sind. Häufige Ursache für
-# Fehler wie "unexpected keyword argument": eine alte werbebild.py im Ordner
-# oder ein Streamlit-Server, der das alte Modul noch im Speicher hat.
 WERBEBILD_VERSION_ERWARTET = 23
 if getattr(werbebild, "VERSION", 0) != WERBEBILD_VERSION_ERWARTET:
     st.error(
@@ -66,9 +60,6 @@ if getattr(werbebild, "VERSION", 0) != WERBEBILD_VERSION_ERWARTET:
     st.stop()
 
 def _farbschema_sicherstellen():
-    """Fällt die .streamlit/config.toml beim Start nicht an (z. B. anderer Startordner), übernimmt die App das
-    Farbschema selbst. Sonst gilt das Standardschema von Streamlit – auf Handys im Dunkelmodus mit schwarzen
-    Eingabefeldern."""
     from streamlit import config as st_config
     datei = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".streamlit", "config.toml")
     if st_config.get_option("theme.primaryColor") or not os.path.exists(datei):
@@ -84,9 +75,9 @@ def _farbschema_sicherstellen():
             try:
                 st_config.set_option(f"{bereich}.{schluessel}", wert, datei)
             except Exception:
-                pass  # in älteren Streamlit-Versionen unbekannte Option
+                pass
     if st_config.get_option("theme.primaryColor"):
-        st.rerun()  # damit schon die erste Sitzung das Farbschema erhält
+        st.rerun()
 
 
 _farbschema_sicherstellen()
@@ -94,10 +85,8 @@ _farbschema_sicherstellen()
 st.set_page_config(page_title="ContentEngine", layout="wide", initial_sidebar_state="expanded")
 
 TONE_OPTIONEN = ["Professionell", "Locker", "Humorvoll", "Emotional", "Sachlich"]
-ZIEL_OPTIONEN = prompts.ZIEL_OPTIONEN  # Meffert et al. (2019)
+ZIEL_OPTIONEN = prompts.ZIEL_OPTIONEN
 ANREDE_OPTIONEN = ["Sie", "Du"]
-# content_type (intern, wird automatisch gesetzt): „idee“ = nur Content-Ideen, „beides“ = Feed/Karussell mit
-# Bild und Caption, „bild“ = Story (ohne Caption). Steuert, ob Bilder erzeugt werden; wird nicht angezeigt.
 PLATTFORMEN = {"instagram": "Instagram", "facebook": "Facebook"}
 BEITRAGSARTEN = {"feed": "Feed", "karussell": "Karussell", "story": "Story"}
 
@@ -133,7 +122,6 @@ PLATTFORM_SPEZIFIKA = {
                  "tabelle": {"Format": "9:16", "Caption": "keine"},
                  "verhaeltnis": "9:16", "safezone": "", **_STORY, "ueberschrift_max": None},
 }
-# Overlay-Modus: „optional“ = Text aufs Bild nur bei kommunikativem Mehrwert
 OVERLAY_MODUS = os.environ.get("OVERLAY_MODUS", "optional")
 BILDSTIL = "realistisches, glaubwürdiges Foto"
 KARUSSELL_MIN, KARUSSELL_MAX = 2, 10
@@ -145,18 +133,14 @@ def ist_karussell(plattform_format: str) -> bool:
 
 
 def ohne_caption(plattform_format: str) -> bool:
-    """Storys (Instagram und Facebook) werden ohne Caption veröffentlicht:
-    keine Caption, keine Hashtags – die Botschaft tragen Bild und Headline."""
     return str(plattform_format or "").endswith("_story")
 
 
 def sk(basis: str, i: int, j: int = 0) -> str:
-    """Session-Schlüssel je Beitrag i und Karussell-Karte j (Karte 1 nutzt die bisherigen Schlüssel)."""
     return f"{basis}_{i}" if not j else f"{basis}_{i}_s{j}"
 
 
 def karussell_slides(post: dict, ctx: dict) -> list:
-    """Karten des Karussells (2–10). Fehlen sie in der KI-Antwort, wird mindestens die Titelkarte gebildet."""
     slides = [s for s in (post.get("slides") or []) if isinstance(s, dict)][:KARUSSELL_MAX]
     if not slides:
         slides = [{"headline": post.get("headline", ""), "bild_prompt": post.get("bild_prompt", "")}]
@@ -165,7 +149,6 @@ def karussell_slides(post: dict, ctx: dict) -> list:
 
 
 def karten_post(post: dict, slides: list, j: int) -> dict:
-    """Beitrag aus Sicht von Karte j: eigene Bildidee + Hinweis auf die Bildserie (gleicher Stil wie Karte 1)."""
     if not slides:
         return post
     return {**post, "bild_prompt": slides[j]["bild_prompt"] or post.get("bild_prompt", ""),
@@ -178,7 +161,6 @@ WOCHENTAGE_LANG = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "S
 
 
 def datum_lang(d) -> str:
-    """date oder 'JJJJ-MM-TT' -> 'Freitag, 23. Oktober 2026'"""
     if isinstance(d, str):
         try:
             d = datetime.date.fromisoformat(d)
@@ -188,7 +170,6 @@ def datum_lang(d) -> str:
 
 
 def vorgaben_zusammenfassung(spec: dict) -> list:
-    """Plattformvorgaben als Textzeilen (beim Karussell zusätzlich die Kartenzahl)."""
     teile = [f"{zeile}: {wert}" for zeile, wert in spec.get("tabelle", {}).items()]
     if spec.get("art") == "Karussell":
         teile.append(f"{KARUSSELL_MIN}–{KARUSSELL_MAX} Karten")
@@ -196,7 +177,6 @@ def vorgaben_zusammenfassung(spec: dict) -> list:
 
 
 def pruefe_texte(spec: dict, caption: str, headline: str) -> list:
-    """Prüft Caption/Headline gegen die Plattform-Vorgaben; gibt Hinweise zurück."""
     hinweise = []
     n = len(caption or "")
     if spec["primaertext_max"] and n > spec["primaertext_max"]:
@@ -218,12 +198,10 @@ def format_label(key: str) -> str:
 
 
 def verhaeltnis_waehlbar(key: str) -> bool:
-    """Feed und Karussell: das Unternehmen wählt 4:5 oder 1:1."""
     return str(key or "").endswith(("_feed", "_karussell"))
 
 
 def verhaeltnis_aus(ctx: dict) -> str:
-    """Gewähltes Seitenverhältnis des Beitrags; Storys immer 9:16."""
     key = (ctx or {}).get("plattform_format") or "ig_feed"
     gewaehlt = (ctx or {}).get("seitenverhaeltnis")
     if verhaeltnis_waehlbar(key) and gewaehlt in VERHAELTNIS_OPTIONEN:
@@ -232,7 +210,6 @@ def verhaeltnis_aus(ctx: dict) -> str:
 
 
 def spec_fuer(key: str, verhaeltnis: str = "") -> dict:
-    """Plattform-Spezifikation mit dem gewählten Seitenverhältnis (4:5 oder 1:1 bei Feed/Karussell)."""
     spec = dict(PLATTFORM_SPEZIFIKA.get(key, PLATTFORM_SPEZIFIKA["ig_feed"]))
     if verhaeltnis_waehlbar(key) and verhaeltnis in VERHAELTNIS_OPTIONEN:
         spec["verhaeltnis"] = verhaeltnis
@@ -241,7 +218,6 @@ def spec_fuer(key: str, verhaeltnis: str = "") -> dict:
 
 
 def plattform_vorgaben(key: str, verhaeltnis: str = "") -> dict:
-    """Die Plattform-Vorgaben, die in die Prompts eingehen (FORMAT_KONFIGURATION)."""
     spec = spec_fuer(key, verhaeltnis)
     return {k: spec.get(k) for k in ("plattform", "art", "verhaeltnis", "primaertext_min", "primaertext_max",
                                      "caption_empfehlung", "ueberschrift_max", "hashtags_max", "safezone")}
@@ -261,19 +237,13 @@ SCHRIFTEN_HTML = (
 
 
 def stylesheet_laden() -> str:
-    """Liest das App-Stylesheet (style.css) und gibt es mit den Schrift-Links als HTML zurück."""
     with open(STYLESHEET, encoding="utf-8") as datei:
         return SCHRIFTEN_HTML + "<style>\n" + datei.read() + "</style>"
 
 
 st.html(stylesheet_laden())
 
-# --- Session-Defaults ------------------------------------------------------
 
-# A/B-Test: Evaluationsmodus nur über den versteckten Link-Parameter
-# ?evaluation=1 – dann erzeugt EIN Klick beide Varianten aus exakt denselben Dialogangaben:
-#   A = komplette Prompt-Architektur (drei Routen, Theorien, Qualitätssicherung)
-#   B = naiver Prompt ohne Architektur, wie ihn ein:e Unternehmer:in ohne Vorwissen formulieren würde
 try:
     _ev = str(st.query_params.get("evaluation", "")).lower()
 except Exception:
@@ -309,7 +279,6 @@ def initialen(name: str) -> str:
 
 
 def save_schrift(uploaded_file, user_id: int) -> str:
-    """Speichert die CI-Schriftdatei (TTF/OTF) des Unternehmens."""
     verzeichnis = os.path.join(os.path.dirname(LOGO_VERZEICHNIS), "fonts")
     os.makedirs(verzeichnis, exist_ok=True)
     ext = os.path.splitext(uploaded_file.name)[1].lower() or ".ttf"
@@ -320,7 +289,6 @@ def save_schrift(uploaded_file, user_id: int) -> str:
 
 
 def zeige_schrift_status(profile: dict):
-    """Zeigt an, ob die CI-Schrift für die Werbebilder gefunden wurde."""
     if not (profile.get("ci_schrift") or profile.get("ci_schrift_datei")):
         st.caption("ℹ️ Keine CI-Schrift angegeben – Werbebilder nutzen eine Standardschrift.")
         return
@@ -345,7 +313,6 @@ def save_logo(uploaded_file, user_id: int) -> str:
 
 
 def _slide_urls(eintrag: dict) -> list:
-    """Kartenbilder eines gespeicherten Karussells (leer bei Einzelbild)."""
     try:
         return json.loads((eintrag or {}).get("slide_urls") or "[]")
     except (ValueError, TypeError):
@@ -354,12 +321,6 @@ def _slide_urls(eintrag: dict) -> list:
 
 def render_social_media_simulation(unternehmensname: str, caption: str, bild_bytes=None, image_url: str = "",
                                 plattform_format: str = "", slides=None, verhaeltnis: str = ""):
-    """Rein clientseitige Simulation der Veröffentlichung auf Instagram bzw. Facebook (je nach Format).
-
-    Es wird bewusst KEIN echter API-Call an die Meta Graph API gemacht –
-    das würde je Testnutzer:in einen verknüpften Instagram-Business-Account bzw. eine Facebook-Seite
-    voraussetzen, was im Rahmen der Evaluation nicht praktikabel ist.
-    """
     with st.container(border=True):
         name = format_label(plattform_format) or "Social-Media"
         st.caption(f"📱 Simulierte {name}-Vorschau – es wird kein echter Account verknüpft oder gepostet.")
@@ -373,7 +334,7 @@ def render_social_media_simulation(unternehmensname: str, caption: str, bild_byt
         )
         karten = [bild_fuer_anzeige(b) if isinstance(b, str) else b for b in (slides or []) if b]
         karten = [b for b in karten if b]
-        if len(karten) > 1:  # Karussell: Karten zum Wischen
+        if len(karten) > 1:
             spec = spec_fuer(plattform_format, verhaeltnis)
             zeige_karussell_streifen(karten, -1, spec.get("verhaeltnis", "4:5"))
         elif bild_bytes:
@@ -386,14 +347,11 @@ def render_social_media_simulation(unternehmensname: str, caption: str, bild_byt
                 "display:flex;align-items:center;justify-content:center;color:var(--accent);"
                 "font-size:13px;'>KI-Bild (wird im echten Betrieb von der KI generiert)</div>"
             )
-        if caption:  # Storys haben keine Caption
+        if caption:
             st.caption(caption)
 
 
-# --- Hilfsfunktionen: Beitragserstellung ------------------
-
 def _json_aus_text(raw: str, muster: str, ersatz):
-    """Erst direkt als JSON lesen, sonst den ersten [..]- bzw. {..}-Block."""
     try:
         return json.loads(raw)
     except ValueError:
@@ -402,8 +360,6 @@ def _json_aus_text(raw: str, muster: str, ersatz):
 
 
 def _json_tolerant(raw: str):
-    """Rettet fast-JSON wie `headline: "…", post_text: "…", hashtags: [...]` (Schlüssel ohne Anführungszeichen,
-    fehlende geschweifte Klammern, Komma am Ende). Gibt ein dict zurück oder None."""
     t = re.sub(r"^```(?:json)?\s*|\s*```$", "", (raw or "").strip())
     if not t.startswith("{"):
         t = "{" + t + "}"
@@ -417,8 +373,6 @@ def _json_tolerant(raw: str):
 
 
 def _post_formatieren(raw: str, aspekt: str, nummer: int) -> dict:
-    """Bringt einen Beitrag aus der KI-Antwort in das Format der App; rettet fast-JSON (_json_tolerant),
-    damit nie Rohtext wie `headline: "…", post_text: "…"` in der Caption landet."""
     try:
         p = _json_aus_text(raw, r"\{[\s\S]*\}", None)
     except ValueError:
@@ -440,7 +394,6 @@ def _post_formatieren(raw: str, aspekt: str, nummer: int) -> dict:
         "full_caption": text + "\n\n" + " ".join(hashtags) if hashtags else text,
         "cta": str(p.get("cta") or ""),
         "bild_prompt": str(p.get("bild_prompt") or ""),
-        # Karussell: Karten (headline + bild_prompt), höchstens 10
         "slides": [{"headline": str((k or {}).get("headline") or "") if isinstance(k, dict) else "",
                     "text": str((k or {}).get("text") or "") if isinstance(k, dict) else "",
                     "bild_prompt": str((k or {}).get("bild_prompt") or "") if isinstance(k, dict) else ""}
@@ -449,13 +402,9 @@ def _post_formatieren(raw: str, aspekt: str, nummer: int) -> dict:
 
 
 def erzeuge_beitraege(payload: dict) -> dict:
-    """Beitragserstellung mit einem Generierungsaufruf: Der Gesamtprompt
-    (prompts.GESAMT_SYSTEM: Rahmenmodell, Werbebotschaft, Bildgestaltung) liefert alle drei Beiträge samt
-    Unteraspekt, Texten und Bildidee. Danach folgen Bildmodell und Qualitätssicherung."""
     p = payload["prompts"]
     anzahl = int(payload.get("anzahl_posts") or prompts.ANZAHL_BEITRAEGE)
     client = _get_openai_client()
-    # JSON-Modus: Die API liefert garantiert ein gültiges JSON-Objekt (verhindert Rohtext in der Caption)
     antwort = client.chat.completions.create(
         model=p["modell"], temperature=p["temperatur"], response_format={"type": "json_object"},
         messages=[{"role": "system", "content": p["system"]}, {"role": "user", "content": p["user"]}])
@@ -488,10 +437,9 @@ def generiere_vorschlaege(profile: dict, context: dict, anzahl: int = 3, bisheri
         "thema": context.get("thema", ""),
         "wirkungsebene": context.get("wirkungsebene", ""),
         "kommunikationsziel": context.get("kommunikationsziel", "Bekanntheit"),
-        # bestätigter inhaltlicher Contenttyp (informativ | interaktional | transaktional)
         "inhaltlicher_contenttyp": context.get("inhaltlicher_contenttyp", ""),
         "contenttyp_quelle": context.get("contenttyp_quelle", ""),
-        "klaerungen": context.get("klaerungen", []),  # Rückfragen und Antworten aus dem Klärungsschritt
+        "klaerungen": context.get("klaerungen", []),
         "content_type": context.get("content_type", "beides"),
         "plattform_format": context.get("plattform_format", "ig_feed"),
         "plattform_vorgaben": plattform_vorgaben(context.get("plattform_format", "ig_feed"), verhaeltnis_aus(context)),
@@ -503,16 +451,14 @@ def generiere_vorschlaege(profile: dict, context: dict, anzahl: int = 3, bisheri
         "unternehmensname": profile.get("unternehmensname", ""),
         "branche": profile.get("branche", ""),
         "tone_of_voice": profile.get("tone_of_voice", "Professionell"),
-        # Unternehmenswissen aus dem Profil
         "zielgruppe": profile.get("zielgruppe", ""),
         "anrede": profile.get("anrede", "Sie"),
         "strategie": profile.get("strategie", ""),
         "positionierung": profile.get("positionierung", ""),
-        "fakten": prompts.profil_fakten_text(profile),  # Anschrift, Öffnungszeiten, Kontakt
+        "fakten": prompts.profil_fakten_text(profile),
         "stilbeispiel": profile.get("stilbeispiel", ""),
         "ci_besonderheiten": profile.get("ci_besonderheiten", ""),
         "pflicht_hashtags": hinweise.pflicht_hashtags(profile),
-        # Parameter, die die App liefert (statt sie im Prompt fest vorzugeben)
         "hashtag_regel": hinweise.hashtag_regel_gilt(context.get("plattform_format", "ig_feed")),
         "hashtag_anzahl": hinweise.HASHTAG_ANZAHL,
         "automatische_hashtags": (hinweise.feste_hashtags(profile) + hinweise.pflicht_hashtags(profile)
@@ -520,22 +466,14 @@ def generiere_vorschlaege(profile: dict, context: dict, anzahl: int = 3, bisheri
         "overlay_modus": OVERLAY_MODUS,
         "bildstil": BILDSTIL,
     }
-    # Alle Prompts kommen aus prompts.py. Sie werden aus den ROHEN Profilfeldern gebaut (Anschrift,
-    # Öffnungszeiten … einzeln), ergänzt um die Eckdaten der Anfrage.
     payload.update(prompts.post_generierung({**payload, **profile}))
     return erzeuge_beitraege(payload)
 
 
 def setze_vorschlaege(data, kontext: dict = None):
-    """Neue Vorschläge speichern und alte, KI-generierte Bilder der vorherigen
-    Runde verwerfen – sonst hängt Bild 1 der alten Runde an Post 1 der neuen."""
     if isinstance(data, dict):
-        # Momentaufnahme der Dialog-Entscheidungen (Format, Seitenverhältnis, Ziel …): Die Vorschläge zeigen immer
-        # das Format, mit dem sie erzeugt wurden – auch wenn danach eine neue Anfrage gestartet wurde.
         data = {**data, "kontext": dict(kontext if kontext is not None else (st.session_state.get("chat_context") or {}))}
     st.session_state.vorschlaege = data
-    # Auch Eingabefelder (Caption, Headline, CTA, Upload) der alten Runde verwerfen –
-    # Streamlit-Widgets mit festem key würden sonst die ALTEN Texte weiter anzeigen.
     praefixe = ("ki_bild_", "ki_prompt_", "ki_fehler_", "ki_modell_", "caption_", "headline_", "cta_",
                 "textbild_", "textflaeche_", "deckkraft_", "angebot_", "bild_", "bildquelle_", "aktion_", "datum_", "zeit_", "feedback_",
                 "faktencheck_", "hashtags_", "bildwunsch_", "ueberarbeitet_", "slide_", "logo_", "kartentext_",
@@ -544,25 +482,16 @@ def setze_vorschlaege(data, kontext: dict = None):
         del st.session_state[key]
 
 
-# --- OpenAI: Bildgenerierung ------------------------------------------------
-#
-# Die App erzeugt die Bilder selbst mit dem OpenAI-Key aus der .env.
-
-# Bildgröße je Seitenverhältnis: Das Bildmodell erzeugt das Bild direkt im Zielformat und mindestens in der
-# Zielauflösung (Kantenlängen als Vielfache von 16); werbebild.py bringt es exakt auf 1080×1350, 1080×1080
-# bzw. 1080×1920. Lehnt die API eine Größe ab, wird die Standardgröße des Modells verwendet (BILDGROESSE_STANDARD).
 BILDGROESSE = {"4:5": "1088x1360", "9:16": "1152x2048", "1:1": "1088x1088"}
 BILDGROESSE_STANDARD = {"4:5": "1024x1536", "9:16": "1024x1536", "1:1": "1024x1024"}
 
 
 def standard_headline(post: dict, context: dict = None) -> str:
-    """KI-Headline > Angebot (bei Aktionen muss das Angebot sofort erkennbar sein) > Aspekt."""
     angebot = ((context or {}).get("angebot") or "").strip()
     return (post.get("headline") or angebot or post.get("aspekt") or "").strip()
 
 
 def basis_daten(context: dict) -> dict:
-    """Variante B: nur die Dialogangaben (kein Unternehmensprofil), Wirkung und Art so benannt wie im Dialog."""
     wirkung = WIRKUNGSEBENEN.get(context.get("wirkungsebene"))
     typ = CONTENTTYP_OPTIONEN.get(context.get("inhaltlicher_contenttyp"))
     return {**context, "wirkung_label": wirkung["label"] if wirkung else "",
@@ -571,13 +500,12 @@ def basis_daten(context: dict) -> dict:
 
 
 def neutrales_profil(profile: dict) -> dict:
-    """Variante B: Bild ohne Unternehmensdaten – keine CI-Farben/-Schrift, kein Logo (Headline neutral)."""
     return {**profile, "ci_farbe": "neutral", "ci_farbe_sekundaer": "", "ci_schrift": "", "ci_schrift_datei": "",
             "logo_path": ""}
 
 
 def baue_bild_prompt(profile: dict, context: dict, post: dict, aenderungswunsch: str = "") -> str:
-    if post.get("ab_variante") == "B":  # Variante B: Bild-Prompt ohne Architektur und ohne Unternehmensdaten
+    if post.get("ab_variante") == "B":
         daten = basis_daten(context)
         karte = post.get("serie", {}).get("position", "") if isinstance(post.get("serie"), dict) else ""
         return prompts.basis_bild_prompt(daten, karte) + (f" {aenderungswunsch.strip()}" if aenderungswunsch.strip() else "")
@@ -587,8 +515,6 @@ def baue_bild_prompt(profile: dict, context: dict, post: dict, aenderungswunsch:
 
 
 def generiere_ki_bild(prompt: str, plattform_format: str = "ig_feed", client=None, verhaeltnis: str = ""):
-    """Erzeugt EIN Bild mit gpt-image-2.5-flare. Gibt (bild_bytes, modell) zurück.
-    Bewusst Bytes statt URL: OpenAI-Bild-URLs laufen nach ca. 1 Stunde ab. Thread-sicher."""
     client = client or _get_openai_client()
     verhaeltnis = verhaeltnis or PLATTFORM_SPEZIFIKA.get(plattform_format, PLATTFORM_SPEZIFIKA["ig_feed"])["verhaeltnis"]
     from openai import BadRequestError
@@ -598,7 +524,7 @@ def generiere_ki_bild(prompt: str, plattform_format: str = "ig_feed", client=Non
     try:
         result = client.images.generate(model=OPENAI_IMAGE_MODEL, prompt=prompt, n=1, quality=OPENAI_IMAGE_QUALITY,
                                         size=BILDGROESSE[verhaeltnis])
-    except BadRequestError as fehler:  # Größe vom Modell nicht unterstützt -> Standardgröße
+    except BadRequestError as fehler:
         print(f"Bildgröße {BILDGROESSE[verhaeltnis]} abgelehnt, nutze {BILDGROESSE_STANDARD[verhaeltnis]}: {fehler}",
               flush=True)
         result = client.images.generate(model=OPENAI_IMAGE_MODEL, prompt=prompt, n=1, quality=OPENAI_IMAGE_QUALITY,
@@ -614,19 +540,13 @@ def generiere_ki_bild(prompt: str, plattform_format: str = "ig_feed", client=Non
 
 
 def zeige_bildmodell(schluessel: str, bild_quelle: str):
-    """Unter dem KI-Bild: mit welchem Modell es erstellt wurde (Transparenz, Dokumentation der Evaluation)."""
     info = st.session_state.get(schluessel)
     if bild_quelle != "ki" or not info:
         return
     st.caption(f"Erstellt mit {info['modell']}")
 
 
-# --- Karussell: Karten durchklicken, Bilder für alle Karten -------------------------------------
-
 def karussell_bilder_alle(profile: dict, ctx: dict, posts: list, plattform: str):
-    """Erzeugt die fehlenden KI-Bilder ALLER Karten der übergebenen Karussell-Vorschläge (bis zu 3 × 10 Bilder).
-    Einträge None werden übersprungen (der Index i bleibt erhalten). Höchstens 5 Anfragen gleichzeitig; bei
-    Erreichen des Bild-Limits pro Minute wartet der OpenAI-Client automatisch und versucht es erneut."""
     jobs = {}
     for i, post in enumerate(posts):
         if post is None:
@@ -655,7 +575,6 @@ def karussell_bilder_alle(profile: dict, ctx: dict, posts: list, plattform: str)
 
 
 def karussell_bilder_erzeugen(i: int, slides: list, profile: dict, ctx: dict, post: dict, plattform: str):
-    """Fehlende Kartenbilder EINES Karussells nachträglich erzeugen (z. B. nach einem Fehler)."""
     karussell_bilder_alle(profile, ctx, [post if n == i else None for n in range(i + 1)], plattform)
 
 
@@ -663,11 +582,10 @@ def _karte_gewaehlt(i: int):
     wahl = st.session_state.get(f"slide_wahl_{i}")
     if wahl:
         st.session_state[f"slide_{i}"] = int(wahl) - 1
-        st.session_state[f"karte_sprung_{i}"] = True  # Seite zum Karussell dieses Beitrags springen lassen
+        st.session_state[f"karte_sprung_{i}"] = True
 
 
 def karussell_steuerung(i: int, j: int, slides: list, profile: dict, ctx: dict, post: dict, plattform: str):
-    """Unter dem Wisch-Streifen: welche Karte bearbeitet wird + Bilder für alle Karten erzeugen."""
     n = len(slides)
     st.session_state[f"slide_wahl_{i}"] = str(j + 1)
     st.segmented_control("Bild bearbeiten für Karte", [str(x + 1) for x in range(n)], key=f"slide_wahl_{i}",
@@ -692,8 +610,6 @@ def _werbebild_cache(basis_bytes: bytes, headline: str, plattform: str, ci_farbe
                      schrift_name: str, logo_pfad: str, schrift_datei: str, logo_stil: str,
                      version: int, verhaeltnis: str = "", textflaeche: bool = False, ki_bild: bool = False,
                      flaeche_deckkraft: int = 100) -> bytes:
-    """Zwischenspeicher: jede Karte wird nur neu gezeichnet, wenn sich Bild oder Text ändern.
-    version (werbebild.VERSION) gehört zum Cache-Schlüssel: neue Darstellung -> neu zeichnen."""
     return werbebild.erstelle_werbebild(
         basis_bytes, headline=headline, plattform_format=plattform, ci_farbe=ci_farbe,
         ci_farbe_sekundaer=ci_farbe2, schrift_name=schrift_name, logo_pfad=logo_pfad, schrift_datei=schrift_datei,
@@ -702,8 +618,6 @@ def _werbebild_cache(basis_bytes: bytes, headline: str, plattform: str, ci_farbe
 
 
 def textflaeche_haken(i: int):
-    """Haken im Bereich „Text und Logo auf dem Bild“: Headline mit Fläche in der Primärfarbe
-    hinterlegen, falls die Schrift auf dem Bild schlecht lesbar ist. Standard: aus (Schrift in der Primärfarbe)."""
     if st.session_state.get(f"textbild_{i}", True):
         st.checkbox("Headline mit Farbfläche hinterlegen (bessere Lesbarkeit)", key=f"textflaeche_{i}",
                     help="Legt hinter die Headline ein Feld in der Primärfarbe aus dem Profil; die Schrift steht "
@@ -715,7 +629,6 @@ def textflaeche_haken(i: int):
 
 def werbebild_fuer(i: int, j: int, basis_bytes: bytes, headline: str, plattform: str, profile: dict,
                    verhaeltnis: str = "") -> bytes:
-    """Fertiges Bild einer Karte mit denselben Einstellungen wie in der Vorschlagskarte."""
     text = st.session_state.get(f"textbild_{i}", True)
     return _werbebild_cache(
         basis_bytes, headline if text else "", plattform,
@@ -723,8 +636,8 @@ def werbebild_fuer(i: int, j: int, basis_bytes: bytes, headline: str, plattform:
         profile.get("ci_schrift") or "", profile.get("logo_path") or "", profile.get("ci_schrift_datei") or "",
         st.session_state.get(f"logo_{i}", "kachel"), werbebild.VERSION, verhaeltnis,
         st.session_state.get(f"textflaeche_{i}", False),
-        st.session_state.get(sk("bildquelle", i, j), "ki") == "ki",  # Kennzeichnung „KI-generiert“ nur bei KI-Bildern
-        st.session_state.get(f"deckkraft_{i}", 100))  # Deckkraft der Farbfläche hinter der Headline
+        st.session_state.get(sk("bildquelle", i, j), "ki") == "ki",
+        st.session_state.get(f"deckkraft_{i}", 100))
 
 
 @st.cache_data(max_entries=300, show_spinner=False)
@@ -737,15 +650,13 @@ def _vorschau_base64(bild: bytes, breite: int = 540) -> str:
 
 
 def zeige_karussell_streifen(bilder: list, aktiv: int = -1, verhaeltnis: str = "4:5", springen: bool = False):
-    """Karussell zum Wischen: alle Karten nebeneinander, seitlich scrollbar (am Handy wischen,
-    am Rechner mit Trackpad/Shift+Mausrad oder der Scrollleiste). Fehlende Bilder als Platzhalter."""
     w, h = (int(x) for x in verhaeltnis.split(":")) if ":" in verhaeltnis else (4, 5)
     karten = []
     for n, bild in enumerate(bilder):
         rahmen = "2px solid var(--accent)" if n == aktiv else "1px solid rgba(0,0,0,.08)"
         if isinstance(bild, (bytes, bytearray)):
             inhalt = f"<img src='data:image/jpeg;base64,{_vorschau_base64(bytes(bild))}' style='width:100%;display:block'>"
-        elif isinstance(bild, str) and bild and os.path.exists(bild):  # lokal gespeichertes Kartenbild
+        elif isinstance(bild, str) and bild and os.path.exists(bild):
             with open(bild, "rb") as datei:
                 inhalt = (f"<img src='data:image/jpeg;base64,{_vorschau_base64(datei.read())}' "
                           "style='width:100%;display:block'>")
@@ -759,10 +670,9 @@ def zeige_karussell_streifen(bilder: list, aktiv: int = -1, verhaeltnis: str = "
             f"position:relative'>{inhalt}<div style='position:absolute;top:8px;right:8px;background:rgba(0,0,0,.55);"
             f"color:#fff;font-size:12px;padding:2px 8px;border-radius:10px'>{n + 1}/{len(bilder)}</div></div>")
     import uuid
-    streifen_id = f"ce-karussell-{uuid.uuid4().hex[:10]}"  # eindeutig, auch bei mehreren Karussells auf der Seite
+    streifen_id = f"ce-karussell-{uuid.uuid4().hex[:10]}"
     sprung = ""
     if aktiv >= 0:
-        # Gewählte Karte im Streifen anzeigen: dorthin scrollen (Skript, weil CSS die Scrollposition nicht setzen kann).
         sprung = (
             "<script>(function(){var n=0;function los(){var s=document.getElementById('" + streifen_id + "');"
             "if(!s){if(n++>40)return;setTimeout(los,50);return;}var k=s.children[" + str(aktiv) + "];if(!k)return;"
@@ -773,12 +683,11 @@ def zeige_karussell_streifen(bilder: list, aktiv: int = -1, verhaeltnis: str = "
             "scroll-snap-type:x mandatory;padding-bottom:6px;-webkit-overflow-scrolling:touch;position:relative'>"
             + "".join(karten) + "</div>"
             "<div style='font-size:12px;opacity:.7;text-align:center;margin-top:2px'>← zur Seite wischen →</div>")
-    if sprung:  # eigenes Element, damit das Skript bei jeder Auswahl neu ausgeführt wird
+    if sprung:
         st.html(sprung, unsafe_allow_javascript=True)
 
 
 def karussell_fertige_bilder(i: int, slides: list, plattform: str, profile: dict, ctx: dict = None) -> list:
-    """Alle Karten als fertige Bilder (None, wenn einer Karte noch das Bild fehlt)."""
     bilder = []
     for j, slide in enumerate(slides):
         if st.session_state.get(sk("bildquelle", i, j), "ki") == "upload":
@@ -797,12 +706,8 @@ def karussell_fertige_bilder(i: int, slides: list, plattform: str, profile: dict
 
 
 def generiere_bilder_parallel(profile: dict, context: dict, posts: list) -> None:
-    """Erzeugt die KI-Bilder für ALLE Posts gleichzeitig (eine Anfrage pro Post,
-    parallel in Threads). Die Wartezeit entspricht damit etwa EINEM Bild statt drei.
-    Ergebnisse landen in st.session_state (nur im Haupt-Thread geschrieben)."""
     client = _get_openai_client()
     plattform = context.get("plattform_format", "ig_feed")
-    # Karussell: zunächst nur die Titelkarte; die übrigen Karten per Knopf (Kosten, Bild-Limit pro Minute)
     bild_prompts = {i: baue_bild_prompt(profile, context, {**p, "bild_prompt": p.get("bild_prompt") or (
         (p.get("slides") or [{}])[0].get("bild_prompt", "") if isinstance((p.get("slides") or [{}])[0], dict) else "")})
         for i, p in enumerate(posts)}
@@ -821,15 +726,6 @@ def generiere_bilder_parallel(profile: dict, context: dict, posts: list) -> None
                 st.session_state[f"ki_fehler_{i}"] = str(e)
 
 
-# --- Zeichenlimits der Plattformen DURCHSETZEN -------------------------------
-#
-# Die KI bekommt die Limits zwar mitgeschickt, Sprachmodelle zählen Zeichen aber
-# unzuverlässig. Deshalb wird hier jeder Text verbindlich geprüft:
-#   1. überzählige Hashtags entfernen,
-#   2. zu lange/zu kurze Texte von GPT passend umformulieren lassen (max. 2 Versuche),
-#   3. falls es danach immer noch nicht passt: harte Kürzung an einer Wortgrenze.
-# Ergebnis: Der angezeigte Text überschreitet das Limit NIE.
-
 def begrenze_hashtags(text: str, maximum) -> str:
     if not maximum:
         return text
@@ -843,7 +739,6 @@ def begrenze_hashtags(text: str, maximum) -> str:
 
 
 def hart_kuerzen(text: str, maximum) -> str:
-    """Letzte Sicherung: kürzt an einer Wortgrenze und hängt '…' an (zählt mit)."""
     text = (text or "").strip()
     if not maximum or len(text) <= maximum:
         return text
@@ -860,7 +755,6 @@ def _passt(text: str, minimum, maximum) -> bool:
 
 def text_auf_limit_bringen(client, text: str, minimum, maximum, art: str, hashtags_max=None,
                            headline: str = "") -> str:
-    """Bringt einen Text in die Zeichenvorgabe. Thread-sicher (kein st.session_state)."""
     text = begrenze_hashtags((text or "").strip(), hashtags_max)
     if _passt(text, minimum, maximum) or client is None:
         return hart_kuerzen(text, maximum)
@@ -889,8 +783,6 @@ def format_name(plattform_format: str) -> str:
 
 
 def textelemente(post: dict, plattform_format: str) -> dict:
-    """Textelemente eines Beitrags – für Selbstprüfung und Überarbeitung in ALLEN Formaten gleich aufgebaut: Feed = Headline + Caption, Karussell = Karten (Headline + Text) + Caption,
-    Story = Headline + CTA (keine Caption)."""
     if ohne_caption(plattform_format):
         return {"headline": post.get("headline", ""), "cta": post.get("cta", "")}
     caption = (post.get("post_text") or hinweise.trenne_hashtags(post.get("full_caption", ""))[0]).strip()
@@ -901,7 +793,6 @@ def textelemente(post: dict, plattform_format: str) -> dict:
 
 
 def textelemente_uebernehmen(post: dict, neu: dict) -> dict:
-    """Schreibt überarbeitete Textelemente in den Beitrag zurück (Bildideen der Karten bleiben erhalten)."""
     post = dict(post)
     for feld in ("headline", "cta"):
         if feld in neu:
@@ -918,9 +809,6 @@ def textelemente_uebernehmen(post: dict, neu: dict) -> dict:
 
 def textelemente_ueberarbeiten(client, elemente: dict, feedback: dict, profile: dict, context: dict,
                                maximum=None, headline_max=None) -> dict:
-    """Überarbeitet ALLE Textelemente gemeinsam nach dem Feedback (UEBERARBEITEN_SYSTEM) – genutzt von der
-    automatischen Selbstprüfung und vom Knopf „Text mit dem Feedback überarbeiten“. Fehlt ein Element in der
-    Antwort, bleibt der bisherige Wortlaut erhalten."""
     fakten = " ".join(x for x in (prompts.profil_fakten_text(profile),
                                   f"Angebot: {context['angebot']}." if context.get("angebot") else "") if x)
     antwort = client.chat.completions.create(
@@ -934,7 +822,7 @@ def textelemente_ueberarbeiten(client, elemente: dict, feedback: dict, profile: 
         if feld == "karten":
             karten = roh.get("karten") if isinstance(roh.get("karten"), list) else []
             if len(karten) != len(alt) or not all(isinstance(k, dict) for k in karten):
-                karten = alt  # Anzahl/Reihenfolge der Karten bleibt gleich – sonst unverändert lassen
+                karten = alt
             neu["karten"] = [{"headline": str(k.get("headline") or a["headline"]).strip(),
                               "text": str(k.get("text") or a["text"]).strip()} for k, a in zip(karten, alt)]
         else:
@@ -945,11 +833,6 @@ def textelemente_ueberarbeiten(client, elemente: dict, feedback: dict, profile: 
 
 
 def selbstpruefung(client, post: dict, context: dict, profile: dict) -> dict:
-    """Die Content-Engine prüft ihren eigenen Entwurf konstruktiv-kritisch (FEEDBACK_SYSTEM) und überarbeitet
-    danach ALLE Textelemente gemeinsam (textelemente_ueberarbeiten) – bevor der Beitrag angezeigt wird. Gleiches
-    Vorgehen für Feed, Karussell und Story.
-    Das Feedback wird NICHT angezeigt; es bleibt nur zur Dokumentation in
-    post["selbstpruefung"]. Bei einem Fehler bleibt der ursprüngliche Entwurf unverändert."""
     if client is None:
         return post
     plattform = context.get("plattform_format")
@@ -971,14 +854,10 @@ def selbstpruefung(client, post: dict, context: dict, profile: dict) -> dict:
 
 
 def passe_post_an_vorgaben(client, post: dict, spec: dict, context: dict, profile: dict = None) -> dict:
-    """Gibt Caption und Headline zurück, die garantiert in die Plattformvorgaben passen.
-    Vorher prüft die Content-Engine den Entwurf selbst und arbeitet ihr Feedback ein (selbstpruefung).
-    Feed und Karussell: Text und Hashtags getrennt – der Text hält das Limit, die Hashtags
-    (genau 5: Unternehmensname, Ort, 3 thematisch) stehen in einer eigenen Zeile."""
-    if ist_karussell(context.get("plattform_format")):  # Karten zuerst sicherstellen, dann gemeinsam prüfen
+    if ist_karussell(context.get("plattform_format")):
         post = {**post, "slides": karten_sicherstellen(client, post, context, profile or {})}
-    post = selbstpruefung(client, post, context, profile or {})  # Feed, Karussell und Story gleich
-    if ohne_caption(context.get("plattform_format")):  # Story: keine Caption, keine Hashtags
+    post = selbstpruefung(client, post, context, profile or {})
+    if ohne_caption(context.get("plattform_format")):
         ergebnis = {"full_caption": "", "post_text": "", "hashtags": [], "hashtags_string": "", "original_text": "",
                     "headline": text_auf_limit_bringen(client, standard_headline(post, context), None,
                                                        spec.get("ueberschrift_max"), "Überschrift")}
@@ -992,7 +871,7 @@ def passe_post_an_vorgaben(client, post: dict, spec: dict, context: dict, profil
         text = text_auf_limit_bringen(client, roh_text, spec.get("primaertext_min"), spec.get("primaertext_max"),
                                       "Primärtext (Caption) ohne Hashtags", None,
                                       headline=standard_headline(post, context))
-        text = hinweise.trenne_hashtags(text)[0]  # falls beim Umformulieren Hashtags hineingeraten
+        text = hinweise.trenne_hashtags(text)[0]
         ergebnis = {"full_caption": text, "hashtags_liste": hinweise.hashtags_aufbauen(profile or {}, vorschlaege),
                     "original_text": roh_text}
     else:
@@ -1003,7 +882,6 @@ def passe_post_an_vorgaben(client, post: dict, spec: dict, context: dict, profil
     ergebnis["headline"] = text_auf_limit_bringen(
         client, standard_headline(post, context), None, spec.get("ueberschrift_max"), "Überschrift",
     )
-    # Keine Wiederholung: wörtlich wiederholte Headline aus der Caption nehmen
     ergebnis["full_caption"] = hinweise.headline_aus_caption_entfernen(ergebnis["full_caption"], ergebnis["headline"])
     if ist_karussell(context.get("plattform_format")):
         ergebnis["slides"] = post.get("slides") or []
@@ -1014,7 +892,6 @@ def passe_post_an_vorgaben(client, post: dict, spec: dict, context: dict, profil
 
 
 def _anrede_korrigieren(client, text: str, anrede: str) -> str:
-    """Nur bei festgestelltem Verstoß: KI schreibt die Ansprache um; danach erneute Regelprüfung."""
     if not text or client is None or not hinweise.anrede_verstoss(text, anrede):
         return text
     try:
@@ -1029,11 +906,6 @@ def _anrede_korrigieren(client, text: str, anrede: str) -> str:
 
 
 def profilvorgaben_durchsetzen(client, ergebnis: dict, post: dict, profile: dict, spec: dict) -> dict:
-    """Profilvorgaben IMMER exakt einhalten – nach jeder Generierung:
-    1. Unternehmensname in exakter Schreibweise (regelbasiert, hinweise.name_korrigieren)
-    2. Ansprache Du/Sie: Regelprüfung, bei Verstoß KI-Korrektur nur dieses Feldes (_anrede_korrigieren)
-    3. CI „keine Emojis“: Emojis entfernen
-    Gilt für Caption, Headline, CTA und alle Karussell-Karten. Thread-sicher (kein st.session_state)."""
     profile = profile or {}
     name, anrede = profile.get("unternehmensname") or "", profile.get("anrede") or "Sie"
     ohne_emojis = hinweise.emojis_verboten(profile)
@@ -1045,12 +917,12 @@ def profilvorgaben_durchsetzen(client, ergebnis: dict, post: dict, profile: dict
         neu = hinweise.name_korrigieren(neu, name)
         if ohne_emojis:
             neu = hinweise.emojis_entfernen(neu)
-        if maximum and len(neu) > maximum:  # Korrektur darf das Zeichenlimit nicht sprengen
+        if maximum and len(neu) > maximum:
             neu = text_auf_limit_bringen(client, neu, None, maximum, "Primärtext (Caption)", None)
         return neu
 
     ergebnis = dict(ergebnis)
-    if ergebnis.get("full_caption"):  # nur den Textteil korrigieren, angehängte Hashtags bleiben unverändert
+    if ergebnis.get("full_caption"):
         text, tags = hinweise.trenne_hashtags(ergebnis["full_caption"])
         neu = sauber(text, spec.get("primaertext_max"))
         ergebnis["full_caption"] = hinweise.caption_zusammensetzen(neu, tags) if tags else neu
@@ -1067,7 +939,6 @@ def profilvorgaben_durchsetzen(client, ergebnis: dict, post: dict, profile: dict
 
 
 def karten_sicherstellen(client, post: dict, context: dict, profile: dict) -> list:
-    """Karussell: mindestens 2 Karten. Fehlen sie in der KI-Antwort, werden sie gezielt nachgefragt."""
     karten = [k for k in (post.get("slides") or []) if isinstance(k, dict) and (k.get("headline") or k.get("bild_prompt"))]
     if len(karten) >= KARUSSELL_MIN or client is None:
         return karten[:KARUSSELL_MAX]
@@ -1085,7 +956,6 @@ def karten_sicherstellen(client, post: dict, context: dict, profile: dict) -> li
 
 
 def generiere_ideen(profile: dict, context: dict, bisherige=None) -> dict:
-    """Inhaltsart „Nur Idee“: nur Umsetzungsideen, keine fertigen Beiträge."""
     daten = {**profile, **context, "plattform_vorgaben": plattform_vorgaben(context.get("plattform_format", "ig_feed"), verhaeltnis_aus(context)),
              "bisherige_ideen": [b for b in (bisherige or []) if b]}
     p = prompts.ideen_prompts(daten)
@@ -1095,7 +965,6 @@ def generiere_ideen(profile: dict, context: dict, bisherige=None) -> dict:
 
 
 def ideen_direkt_erzeugen(ctx: dict):
-    """„Nur Idee“: nach der Formatwahl sofort Ideen erzeugen und zur Vorschlagsseite wechseln."""
     profile = db.get_profile(st.session_state.user_id)
     vorherige = st.session_state.get("vorschlaege")
     bisherige = [x.get("titel", "") for x in (vorherige or {}).get("ideen", [])] if isinstance(vorherige, dict) else []
@@ -1108,8 +977,6 @@ def ideen_direkt_erzeugen(ctx: dict):
 
 
 def generiere_vorschlaege_basis(profile: dict, context: dict) -> dict:
-    """Variante B des A/B-Tests: EIN Prompt ohne Prompt-Architektur und ohne Unternehmensdaten
-    (siehe prompts.basis_text_prompt)."""
     daten = basis_daten(context)
     client = _get_openai_client()
     antwort = client.chat.completions.create(
@@ -1124,8 +991,6 @@ def generiere_vorschlaege_basis(profile: dict, context: dict) -> dict:
 
 
 def basis_aufbereiten(client, post: dict, spec: dict, context: dict, profile: dict = None) -> dict:
-    """Variante B: keine Selbstprüfung, keine Hashtag-Regel, keine Profilkorrektur – nur technische Kürzung auf das
-    Plattformlimit und Darstellung der Hashtags, wie die KI sie geliefert hat."""
     tags = [t if str(t).startswith("#") else f"#{t}" for t in (post.get("hashtags") or [])]
     text = hart_kuerzen(post.get("post_text") or "", spec.get("primaertext_max"))
     return {"full_caption": text, "original_text": post.get("post_text") or "", "hashtags_liste": tags,
@@ -1133,8 +998,6 @@ def basis_aufbereiten(client, post: dict, spec: dict, context: dict, profile: di
 
 
 def erzeuge_vorschlaege_komplett(profile: dict, context: dict, bisherige_aspekte=None) -> None:
-    """Texte erzeugen (erzeuge_beitraege), dann GLEICHZEITIG: Texte auf die Plattformlimits bringen und
-    alle Bilder erzeugen – die Vorschläge erscheinen erst vollständig."""
     if context.get("content_type") == "idee":
         with st.spinner("Sammle Ideen …"):
             setze_vorschlaege(generiere_ideen(profile, context, bisherige_aspekte), context)
@@ -1143,7 +1006,6 @@ def erzeuge_vorschlaege_komplett(profile: dict, context: dict, bisherige_aspekte
         data = generiere_vorschlaege(profile, context, anzahl=3, bisherige_aspekte=bisherige_aspekte)
         st.session_state.pop("eval_fehler", None)
         if st.session_state.get("evaluation") and isinstance(data, dict):
-            # Evaluationsmodus: Variante B aus EXAKT denselben Dialogangaben (gleicher Kontext, ein Klick)
             for p in data.get("posts", []):
                 p["ab_variante"] = "A"
             try:
@@ -1167,10 +1029,10 @@ def erzeuge_vorschlaege_komplett(profile: dict, context: dict, bisherige_aspekte
             text_jobs = {pool.submit(basis_aufbereiten if p.get("ab_variante") == "B" else passe_post_an_vorgaben,
                                      client, p, spec, context, profile): i
                          for i, p in enumerate(posts)}
-            if mit_bildern and not ist_karussell(context.get("plattform_format")):  # parallel zu den Text-Jobs
+            if mit_bildern and not ist_karussell(context.get("plattform_format")):
                 try:
                     generiere_bilder_parallel(profile, context, posts)
-                except Exception as e:  # Bildfehler dürfen die Text-Aufbereitung (Hashtags!) nicht abbrechen
+                except Exception as e:
                     for n in range(len(posts)):
                         st.session_state[f"ki_fehler_{n}"] = str(e)
             for f in concurrent.futures.as_completed(text_jobs):
@@ -1186,15 +1048,12 @@ def erzeuge_vorschlaege_komplett(profile: dict, context: dict, bisherige_aspekte
                                  "headline": hart_kuerzen(standard_headline(post, context), spec["ueberschrift_max"])}
                     if regel:
                         angepasst["hashtags_liste"] = hinweise.hashtags_aufbauen(profile, tags)
-                # „Original“ nur zeigen, wenn der TEXT gekürzt/umformuliert wurde (abgetrennte Hashtags zählen nicht)
                 if angepasst["full_caption"].strip() != (angepasst.pop("original_text", "") or "").strip():
                     post["original_caption"] = post.get("full_caption", "")
                 post.update(angepasst)
-                if ohne_caption(context.get("plattform_format")):  # auch im Fehlerfall: Story ohne Caption
+                if ohne_caption(context.get("plattform_format")):
                     post.update({"full_caption": "", "post_text": "", "hashtags": [], "hashtags_string": ""})
                     post.pop("original_caption", None)
-    # Karussell: Erst wenn alle Karten feststehen (inkl. Absicherung), entstehen die Bilder ALLER Karten –
-    # thematisch abgestimmt als Bildserie.
     if mit_bildern and ist_karussell(context.get("plattform_format")):
         anzahl = sum(len(karussell_slides(p, context)) for p in posts)
         with st.spinner(f"Erstelle {anzahl} Bilder für {len(posts)} Karussells – das dauert etwa "
@@ -1207,8 +1066,6 @@ def erzeuge_vorschlaege_komplett(profile: dict, context: dict, bisherige_aspekte
 
 
 def speichere_generiertes_bild(bild_bytes: bytes, user_id: int, endung: str = "jpg") -> str:
-    """Speichert ein fertiges Werbebild für den Kalender im Arbeitsverzeichnis (uploads/generated)
-    und gibt den Dateipfad zurück."""
     dateiname = f"post_{user_id}_{datetime.datetime.utcnow().strftime('%Y%m%d%H%M%S%f')}.{endung}"
     os.makedirs(GENERIERTE_BILDER_VERZEICHNIS, exist_ok=True)
     pfad = os.path.join(GENERIERTE_BILDER_VERZEICHNIS, dateiname)
@@ -1218,11 +1075,9 @@ def speichere_generiertes_bild(bild_bytes: bytes, user_id: int, endung: str = "j
 
 
 def bild_fuer_anzeige(image_url: str):
-    """Pfad eines gespeicherten Beitragsbildes oder None, wenn die Datei fehlt. Ältere Einträge mit
-    Online-Adresse werden über den Dateinamen auf die lokale Kopie in uploads/generated abgebildet."""
     if not image_url:
         return None
-    image_url = db.portabler_pfad(image_url)  # gespeicherter Pfad vom eigenen Rechner → uploads dieser Installation
+    image_url = db.portabler_pfad(image_url)
     if os.path.exists(image_url):
         return image_url
     lokal = os.path.join(GENERIERTE_BILDER_VERZEICHNIS, os.path.basename(image_url).split("_", 1)[-1])
@@ -1230,24 +1085,15 @@ def bild_fuer_anzeige(image_url: str):
 
 
 def formatiere_chat_text(text: str) -> str:
-    """Escaped Chat-Text für st.html und übernimmt einfache Markdown-Auszeichnung
-    (**fett**, Zeilenumbrüche), die GPT gerne verwendet."""
     sicher = html.escape(text or "")
     sicher = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", sicher)
     return sicher.replace("\n", "<br>")
 
 
-# --- Konstruktiv-kritisches Feedback zu einem Entwurf -------------------------
-# Zwei Wege:
-#   * KI-Entwürfe: Die Content-Engine prüft sich selbst und arbeitet das Feedback ein (selbstpruefung),
-#     ohne es anzuzeigen.
-#   * Eigene Texte der Nutzer:innen: Feedback nur auf Wunsch („Feedback zu meinem Text“), konstruktiv-kritisch.
-
 FEEDBACK_ANWEISUNG = prompts.FEEDBACK_SYSTEM
 
 
 def feld_ids(elemente: dict) -> list:
-    """IDs der Textelemente in Anzeigereihenfolge: headline, karte_1 …, cta, caption."""
     ids = ["headline"] if "headline" in elemente else []
     ids += [f"karte_{x + 1}" for x in range(len(elemente.get("karten") or []))]
     return ids + [f for f in ("cta", "caption") if f in elemente]
@@ -1260,8 +1106,6 @@ def feld_wert(elemente: dict, feld: str):
 
 
 def hole_feedback(profile: dict, context: dict, entwurf: dict, client=None) -> dict:
-    """Gibt {staerken: [{felder, text}], verbesserungen: [{felder, text}], fazit: str} zurück.
-    „felder“ ordnet jeden Punkt den Textelementen zu (feld_ids). Thread-sicher (kein st.session_state)."""
     client = client or _get_openai_client()
     gueltig = feld_ids(entwurf)
     spec = spec_fuer(context.get("plattform_format"), verhaeltnis_aus(context))
@@ -1273,7 +1117,6 @@ def hole_feedback(profile: dict, context: dict, entwurf: dict, client=None) -> d
         "anfrage": {**{k: context.get(k, "") for k in ("thema", "wirkungsebene", "kommunikationsziel", "inhaltlicher_contenttyp")},
                     "rueckfragen": context.get("klaerungen", [])},
         "plattform": f"{spec['plattform']} {spec['art']}",
-        # Formatkonfiguration und Overlay-Konzept mitgeben
         "formatkonfiguration": vorgaben_zusammenfassung(spec) + [f"Overlay-Modus: {OVERLAY_MODUS}"],
         "felder": gueltig,
         "entwurf": entwurf,
@@ -1298,7 +1141,6 @@ def hole_feedback(profile: dict, context: dict, entwurf: dict, client=None) -> d
 
 
 def textelemente_standard(post: dict, plattform: str, ctx: dict, spec: dict, caption: str = None) -> dict:
-    """Textelemente so, wie die App sie in den Eingabefeldern vorbelegt (Headlines/Caption auf das Limit gekürzt)."""
     gen = textelemente(post, plattform)
     if "headline" in gen:
         gen["headline"] = hart_kuerzen(standard_headline(post, ctx), spec.get("ueberschrift_max"))
@@ -1310,8 +1152,7 @@ def textelemente_standard(post: dict, plattform: str, ctx: dict, spec: dict, cap
 
 
 def textelemente_aus_eingaben(i: int, gen: dict) -> dict:
-    """Textelemente mit den aktuellen (ggf. selbst geänderten) Eingaben; gen = textelemente_standard(...)."""
-    wert = lambda key, standard: st.session_state.get(key, standard)  # noqa: E731
+    wert = lambda key, standard: st.session_state.get(key, standard)
     if "karten" in gen:
         return {"karten": [{"headline": wert(sk("headline", i, x), k["headline"]),
                             "text": wert(sk("kartentext", i, x), k["text"])} for x, k in enumerate(gen["karten"])],
@@ -1325,8 +1166,6 @@ def textelemente_aus_eingaben(i: int, gen: dict) -> dict:
 
 
 def _text_ueberarbeiten(i: int, standard: dict, ctx: dict, feedback: dict, maximum, minimum, headline_max):
-    """Callback „Text mit dem Feedback überarbeiten“ (läuft vor dem Neuzeichnen, darf daher die Textfelder ändern).
-    Überarbeitet wie die Selbstprüfung ALLE Textelemente gemeinsam (textelemente_ueberarbeiten)."""
     try:
         client = _get_openai_client()
         profile = db.get_profile(st.session_state.user_id)
@@ -1349,8 +1188,6 @@ def _text_ueberarbeiten(i: int, standard: dict, ctx: dict, feedback: dict, maxim
 
 def zeige_ueberarbeiten(i: int, profile: dict, ctx: dict, post: dict, spec: dict, feedback: dict,
                         mit_bild: bool, bild_quelle: str, plattform: str, standard: dict = None):
-    """Beitrag überarbeiten (Human-in-the-loop): Bild per Änderungswunsch neu erzeugen; liegt Feedback zum
-    eigenen Text vor, kann der Text damit überarbeitet werden."""
     if not feedback and not (mit_bild and bild_quelle == "ki") and not st.session_state.get(f"ueberarbeitet_{i}"):
         return
     with st.container(border=True, key=f"ueberarbeiten_{i}"):
@@ -1371,7 +1208,7 @@ def zeige_ueberarbeiten(i: int, profile: dict, ctx: dict, post: dict, spec: dict
             if st.button("🖼️ Bild mit Änderungswunsch neu erzeugen", key=f"bild_ueberarbeiten_{i}",
                          width="stretch", disabled=not wunsch.strip()):
                 j = int(st.session_state.get(f"slide_{i}", 0)) if ist_karussell(plattform) else 0
-                if ist_karussell(plattform):  # Änderungswunsch gilt für die gerade angezeigte Karte
+                if ist_karussell(plattform):
                     karten = karussell_slides(post, ctx)
                     j = min(j, len(karten) - 1)
                     post = karten_post(post, karten, j)
@@ -1388,7 +1225,6 @@ def zeige_ueberarbeiten(i: int, profile: dict, ctx: dict, post: dict, spec: dict
 
 
 def zeige_feedback_feld(staerken: list, verbesserungen: list, fazit: str = ""):
-    """Feedback direkt unter einem Textfeld: Stärken (✓) und Änderungsvorschläge (→)."""
     if not (staerken or verbesserungen or fazit):
         return
     with st.container(border=True):
@@ -1402,13 +1238,9 @@ def zeige_feedback_feld(staerken: list, verbesserungen: list, fazit: str = ""):
 
 def feedback_unter_feldern(i: int, generiert: dict, eingaben: dict, plaetze: dict, profile: dict, ctx: dict,
                            plattform: str, bild_konzept: str):
-    """Feedback-Knopf (immer sichtbar) unter dem zuletzt geänderten Textfeld bzw. unter der Caption; das Feedback steht unter dem Feld, das es betrifft
-    (Punkte zu mehreren Feldern unter jedem davon). Felder im Bereich „Text und Logo auf dem Bild“
-    öffnen diesen Bereich automatisch."""
     fb_key = f"feedback_{i}"
     reihenfolge = feld_ids(generiert)
     geaendert = [f for f in reihenfolge if feld_wert(eingaben, f) != feld_wert(generiert, f)]
-    # Knopf immer sichtbar: unter dem zuletzt geänderten Feld, sonst unter der Caption (bzw. dem letzten Textfeld)
     knopf_feld = next((f for f in reversed(geaendert) if f in plaetze), None) or \
         ("caption" if "caption" in plaetze else next((f for f in reversed(reihenfolge) if f in plaetze), None))
     knopf_platz = plaetze[knopf_feld] if knopf_feld else st.container()
@@ -1419,7 +1251,7 @@ def feedback_unter_feldern(i: int, generiert: dict, eingaben: dict, plaetze: dic
         ohne_platz = ([], [])
         for nr, art in enumerate(("staerken", "verbesserungen")):
             for eintrag in feedback.get(art, []):
-                if not isinstance(eintrag, dict):  # ältere Form ohne Feldzuordnung
+                if not isinstance(eintrag, dict):
                     eintrag = {"felder": [], "text": str(eintrag)}
                 ziele = [f for f in eintrag["felder"] if f in plaetze]
                 for f in ziele:
@@ -1455,11 +1287,6 @@ def feedback_unter_feldern(i: int, generiert: dict, eingaben: dict, plaetze: dic
     return feedback
 
 
-# --- Website: Tonalität & Faktencheck ----------------------------------------------
-# Die Website wird nur abgerufen, um die TONALITÄT der Unternehmenstexte grob auszulesen
-# (website_text_abrufen -> prompts.WEBSITE_TONALITAET_SYSTEM -> Profil).
-# Der Faktencheck vor jeder Freigabe prüft ausschließlich gegen das Profil (Human-in-the-loop).
-
 _HTML_ENTITAETEN = {"&nbsp;": " ", "&amp;": "&", "&quot;": '"', "&#39;": "'", "&lt;": "<", "&gt;": ">",
                     "&auml;": "ä", "&ouml;": "ö", "&uuml;": "ü", "&Auml;": "Ä", "&Ouml;": "Ö", "&Uuml;": "Ü",
                     "&szlig;": "ß", "&euro;": "€", "&ndash;": "–", "&mdash;": "—"}
@@ -1478,8 +1305,6 @@ def _entitaet(treffer) -> str:
 
 
 def html_zu_text(html_text: str) -> str:
-    """Technische Umwandlung HTML -> Text (keine KI).
-    Footer/Kontakt bleiben erhalten; höchstens 20.000 Zeichen."""
     t = re.sub(r"<(script|style|noscript|svg|iframe|template)[\s\S]*?</\1>", " ", html_text or "", flags=re.I)
     t = re.sub(r"<!--[\s\S]*?-->", " ", t)
     t = re.sub(r"<(br|/p|/div|/li|/h[1-6]|/tr|/section|/footer|/header)[^>]*>", "\n", t, flags=re.I)
@@ -1490,8 +1315,6 @@ def html_zu_text(html_text: str) -> str:
 
 
 def website_text_abrufen(url: str) -> str:
-    """Ruft die Website ab (Browser-Kennung, deutsche Sprache, max. 5 Weiterleitungen, 20 s Zeitlimit) und
-    gibt den reinen Text zurück. Bei Fehlern leerer Text."""
     sitzung = requests.Session()
     sitzung.max_redirects = 5
     try:
@@ -1502,7 +1325,7 @@ def website_text_abrufen(url: str) -> str:
     except requests.exceptions.RequestException:
         return ""
     if "charset" not in (antwort.headers.get("Content-Type") or "").lower():
-        try:  # ohne Zeichensatz-Angabe zuerst UTF-8, sonst automatisch erkennen
+        try:
             antwort.content.decode("utf-8")
             antwort.encoding = "utf-8"
         except UnicodeDecodeError:
@@ -1511,9 +1334,6 @@ def website_text_abrufen(url: str) -> str:
 
 
 def tonalitaet_ermitteln(url: str) -> str:
-    """1) Die Website (Startseite) wird abgerufen und in reinen Text umgewandelt (website_text_abrufen).
-    2) Die KI beschreibt daraus grob die Tonalität (prompts.WEBSITE_TONALITAET_SYSTEM) – KEINE Fakten.
-    Speichert nichts; wird nur per Knopf am Website-Feld ausgelöst."""
     url = (url or "").strip()
     if not url:
         raise RuntimeError("Bitte zuerst eine Website eintragen.")
@@ -1536,12 +1356,9 @@ def tonalitaet_ermitteln(url: str) -> str:
 
 
 def pruefe_fakten(profile: dict, entwurf: dict) -> list:
-    """KI-Faktencheck des Entwurfs. Gibt eine Liste von Befunden zurück
-    ({typ, textstelle, hinweis, quelle}); leere Liste = nichts gefunden."""
     client = _get_openai_client()
     daten = {
         "PROFIL": {"Unternehmensname": profile.get("unternehmensname", ""),
-                   # Angebot/Leistungen stehen seit dem Profil-Umbau in der Positionierung („Angebot: …“)
                    "Positionierung": profile.get("positionierung", ""), **prompts.profil_fakten(profile)},
         "HEUTE": datetime.date.today().isoformat(),
         "BEITRAG": entwurf,
@@ -1575,8 +1392,6 @@ def zeige_faktencheck(befunde: list):
 
 
 def faktencheck_vor_freigabe(user_id: int, entwurf: dict) -> dict:
-    """Prüft den Entwurf gegen das Profil (nicht gegen die Website).
-    blockierend=True heißt: erst nach bewusster Bestätigung freigeben."""
     profile = db.get_profile(user_id)
     ergebnis = {"befunde": [], "blockierend": False, "fehler": ""}
     try:
@@ -1600,12 +1415,8 @@ def zeige_faktencheck_ergebnis(fc: dict):
             st.success("Keine Widersprüche zu deinem Profil gefunden.")
 
 
-# --- Automatische Hinweise (CI, Anrede, Aktualität) ------------------------------
-
 def _hashtag_ergaenzen(widget_key: str, tag: str, maximum):
-    """Callback für „Ergänzen“: läuft VOR dem nächsten Rendern, darf daher das Textfeld ändern."""
     if widget_key.startswith("hashtags_"):
-        # Hashtag-Zeile (Feed/Karussell): an Position 3 einsetzen (nach Name und Ort), höchstens 5 behalten
         tags = [t for t in hinweise.trenne_hashtags(st.session_state.get(widget_key, ""))[1]
                 if t.lower() != tag.lower()]
         tags.insert(min(2, len(tags)), tag)
@@ -1616,18 +1427,15 @@ def _hashtag_ergaenzen(widget_key: str, tag: str, maximum):
 
 
 def _text_entfernen(text_key: str, text: str):
-    """Callback für „Entfernen“: wiederholten Bildtext aus der Caption nehmen."""
     st.session_state[text_key] = hinweise.headline_aus_caption_entfernen(st.session_state.get(text_key, ""), text)
 
 
 def zeige_ci_hinweise(profile: dict, caption: str, headline: str, stichtag, widget_key: str, maximum,
                       hashtag_regel: bool = False, bildtext: str = "", text_key: str = ""):
-    """Hinweise auf CI-Abweichungen, Anrede und veraltete Daten – mit „Ergänzen“ für fehlende Hashtags.
-    hashtag_regel=True (Feed/Karussell): zusätzlich Prüfung „genau 5 Hashtags, 1. Name, 2. Ort“."""
     liste = hinweise.pruefe_beitrag(profile, caption, headline, stichtag)
     if hashtag_regel:
         liste += hinweise.pruefe_hashtag_regel(profile, hinweise.trenne_hashtags(caption)[1])
-    if bildtext:  # Text auf dem Bild darf sich in der Caption NICHT wiederholen
+    if bildtext:
         liste += hinweise.pruefe_bildtext_wiederholung(bildtext, hinweise.trenne_hashtags(caption)[0])
     for n, h in enumerate(liste):
         if h.get("entfernen"):
@@ -1654,7 +1462,6 @@ def logo_vorhanden(profile: dict) -> bool:
 
 
 def zeige_kontext_hinweise(profile: dict):
-    """Über Dialog und Vorschlägen: Wunschtermin aus dem Kalender + Hinweise zum Profil."""
     wunsch = st.session_state.get("wunsch_datum")
     if wunsch:
         c_text, c_knopf = st.columns([5, 1], vertical_alignment="center")
@@ -1673,18 +1480,13 @@ def zeige_kontext_hinweise(profile: dict):
                 st.rerun()
 
 
-# --- Geführter Dialog: eine Frage pro Schritt ---------------------------------------
-# Reihenfolge der Schritte legt naechster_schritt fest. Die KI formuliert nur die Themenfrage und die Rückfragen,
-# alles andere ist feste Auswahl per Knopf. Die Zielgruppe wird nicht erfragt – sie kommt aus der Registrierung (Profilfeld „Zielgruppe“).
-KI_SCHRITTE = ("thema",)  # nur das Thema formuliert die KI; Wirkung, Ziel und Contenttyp = feste Auswahl
-WIRKUNGSEBENEN = prompts.WIRKUNGSEBENEN  # Bruhn (2014); hierarchisch zu den Zielen nach Meffert et al. (2019)
+KI_SCHRITTE = ("thema",)
+WIRKUNGSEBENEN = prompts.WIRKUNGSEBENEN
 WIRKUNG_FRAGE = {"Du": "Welche Wirkung soll dein Beitrag bei deiner Zielgruppe haben?",
                  "Sie": "Welche Wirkung soll Ihr Beitrag bei Ihrer Zielgruppe haben?"}
 
 
 def _anrede_dialog() -> str:
-    """Die Content-Engine duzt das Unternehmen immer. Die Anrede im Profil („Ansprache der Zielgruppe“) gilt nur
-    für die Beiträge an die Kundschaft."""
     return "Du"
 
 
@@ -1695,9 +1497,6 @@ def _wirkung_text(e: dict) -> str:
 def _wirkung_label(e: dict) -> str:
     return e["label"] if _anrede_dialog() == "Du" else e.get("label_sie", e["label"])
 
-# Inhaltlicher Contenttyp („inhaltlicher_contenttyp“) – NICHT zu verwechseln mit „content_type“ (Ausgabeart
-# idee/bild/caption/beides). Angezeigt in Alltagssprache mit Beispielen; an die KI geht die fachliche Bezeichnung
-# informativ / interaktional / transaktional (Shahbaznezhad et al., 2021).
 CONTENTTYP_OPTIONEN = {
     "informativ": ("Tipps & Infos", "z. B. Wissenswertes, Anleitungen oder Produktdetails"),
     "interaktional": ("Einblicke & Austausch", "z. B. hinter die Kulissen, dein Team oder eine Frage an deine Community"),
@@ -1707,7 +1506,6 @@ CONTENTTYP_TEXT_SIE = {"interaktional": "z. B. hinter die Kulissen, Ihr Team ode
 CONTENTTYP_FRAGE = {"Du": "Worum geht es in deinem Beitrag inhaltlich?",
                     "Sie": "Worum geht es in Ihrem Beitrag inhaltlich?"}
 
-# Fallback, falls die KI nicht erreichbar ist – der Dialog bleibt bedienbar
 _FRAGE_FALLBACK = {
     "thema": {"frage": "Worum soll es in dem Beitrag gehen – gibt es einen Anlass?", "vorschlaege": [],
               "empfehlung": None, "begruendung": ""},
@@ -1725,8 +1523,6 @@ def _get_openai_client():
 
 
 def _robuste_chat_aufrufe(client):
-    """Schutz beim Modellwechsel: Lehnt das Modell einen Parameter ab (z. B. „temperature“ oder
-    „response_format“), wird der Aufruf einmal ohne diesen Parameter wiederholt, statt abzubrechen."""
     original = client.chat.completions.create
 
     def create(**kwargs):
@@ -1751,27 +1547,18 @@ def _ki_json(system: str, user: str, temperatur: float = 0.4) -> dict:
 
 
 def naechster_schritt(ctx: dict) -> str:
-    """Dialogreihenfolge:
-    0. Fertiger Beitrag oder nur Ideen? – „Nur Ideen“: Format wählen, dann direkt Ideen (ohne weitere Fragen).
-    Beitrag: Thema → 1. Wirkungsebene (Bruhn, 2014) → Ziel (Meffert et al., 2019; nur die zur Wirkung passenden)
-    → Art des Beitrags (Shahbaznezhad et al., 2021) → 2. Zielgruppe (aus dem
-    Profil, in der Zusammenfassung sichtbar) → 3. Plattform/Format → Personen im Bild → Klärung offener Punkte durch die KI (White et al., 2023) → Zusammenfassung → 5. Kalender.
-    Erzeugt wird erst nach bestätigter Zusammenfassung."""
     if ctx.get("content_type") == "idee":
         if not ctx.get("plattform_format"):
             return "plattform_format"
-        return "ideen"  # „Nur Ideen“: keine weiteren Fragen, die Ideen werden direkt erzeugt
+        return "ideen"
     if ctx.get("modus") != "beitrag":
         return "modus"
     if not ctx.get("thema"):
         return "thema"
-    # Wirkungsebene (Bruhn) → Ziel (Meffert), hierarchisch
     if ctx.get("kommunikationsziel") and not ctx.get("wirkungsebene"):
         ctx["wirkungsebene"] = prompts.wirkungsebene_zu_ziel(ctx["kommunikationsziel"])
     if ctx.get("wirkungsebene") not in WIRKUNGSEBENEN:
         return "wirkungsebene"
-    # Einheitlicher Ablauf: nach der Wirkung folgt bei ALLEN Wirkungen direkt die Art
-    # des Beitrags. Das Ziel nach Meffert wird automatisch übernommen – bei „Informieren“ beide kognitiven Ziele.
     ziel = prompts.ziel_zur_wirkung(ctx["wirkungsebene"])
     if ctx.get("kommunikationsziel") not in WIRKUNGSEBENEN[ctx["wirkungsebene"]]["ziele"] + [ziel]:
         ctx["kommunikationsziel"] = ziel
@@ -1780,10 +1567,8 @@ def naechster_schritt(ctx: dict) -> str:
     if not ctx.get("plattform_format"):
         return "plattform_format"
     if ohne_caption(ctx.get("plattform_format")):
-        # Story (Instagram und Facebook): ohne Caption – die Frage Bild/Caption entfällt; Inhaltsart „Nur Bild“
         ctx["content_type"] = "bild"
     if not ctx.get("content_type"):
-        # Keine Auswahl Bild/Caption mehr: ein Beitrag besteht immer aus Bild und Caption (Story: nur Bild, s. o.)
         ctx["content_type"] = "beides"
     if bild_erforderlich(ctx.get("content_type")) and ctx.get("personen_im_bild") is None:
         return "personen_im_bild"
@@ -1793,15 +1578,13 @@ def naechster_schritt(ctx: dict) -> str:
 
 
 def _wiederholt(vorschlaege: list, bisherige: list) -> bool:
-    """True, wenn mindestens ein Vorschlag einer bereits gezeigten Idee (fast) gleicht."""
     import difflib
-    norm = lambda t: re.sub(r"[^a-zäöüß0-9 ]", "", str(t).lower()).strip()  # noqa: E731
+    norm = lambda t: re.sub(r"[^a-zäöüß0-9 ]", "", str(t).lower()).strip()
     alt = [norm(b) for b in bisherige if b]
     return any(difflib.SequenceMatcher(None, norm(v), b).ratio() >= 0.8 for v in vorschlaege for b in alt)
 
 
 def frage_stellen(schritt: str, neue_ideen: bool = False):
-    """Lässt die KI die Frage zum Schritt formulieren und hängt sie EINMAL an den Verlauf an."""
     ctx = st.session_state.chat_context
     fragen = ctx.setdefault("fragen", {})
     if schritt in fragen and not neue_ideen:
@@ -1814,8 +1597,6 @@ def frage_stellen(schritt: str, neue_ideen: bool = False):
                                          ideen_modus=neue_ideen and schritt == "thema")
         roh = _ki_json(p["system"], p["user"], temperatur=0.8 if schritt == "thema" else 0.3)
         vorschlaege = [str(v).strip() for v in (roh.get("vorschlaege") or []) if str(v).strip()][:4]
-        # „Andere Ideen“: Kommt eine bereits gezeigte Idee (oder fast dieselbe) wieder, wird bis zu zweimal neu
-        # angefragt – mit höherer Temperatur und dem ausdrücklichen Hinweis auf andere Themenbereiche.
         versuch = 0
         while schritt == "thema" and neue_ideen and versuch < 2 and _wiederholt(vorschlaege, ausschliessen):
             versuch += 1
@@ -1835,14 +1616,12 @@ def frage_stellen(schritt: str, neue_ideen: bool = False):
 
 
 def dialog_antwort_waehlen(schritt: str, wert: str):
-    """Antwort per Knopf: wird ohne KI-Aufruf übernommen."""
     ctx = st.session_state.chat_context
     ctx[schritt] = wert
     st.session_state.chat_history.append({"role": "user", "content": wert})
 
 
 def feste_frage_stellen(schritt: str):
-    """Wirkung (Bruhn): feste Frage EINMAL in den Verlauf, ohne KI und ohne Empfehlung."""
     fragen = st.session_state.chat_context.setdefault("fragen", {})
     if schritt in fragen:
         return
@@ -1855,12 +1634,11 @@ def wirkung_waehlen(ebene: str):
     ctx = st.session_state.chat_context
     ctx["wirkungsebene"] = ebene
     e = WIRKUNGSEBENEN[ebene]
-    ctx["kommunikationsziel"] = prompts.ziel_zur_wirkung(ebene)  # Ziel aus der Wirkung abgeleitet
+    ctx["kommunikationsziel"] = prompts.ziel_zur_wirkung(ebene)
     chip_antwort(f"Wirkung: {_wirkung_label(e)}.")
 
 
 def contenttyp_frage_stellen():
-    """Dialogschritt nach der Wirkung: Frage EINMAL in den Verlauf (feste Frage, keine KI-Kosten)."""
     fragen = st.session_state.chat_context.setdefault("fragen", {})
     if "inhaltlicher_contenttyp" in fragen:
         return
@@ -1870,8 +1648,6 @@ def contenttyp_frage_stellen():
 
 
 def klaerung_fragen():
-    """Klärungsschritt (White et al., 2023): Die KI prüft die Angaben und stellt ggf. EINE gezielte Rückfrage.
-    Höchstens prompts.KLAERUNG_MAX_FRAGEN Rückfragen; danach – oder wenn alles klar ist – weiter zur Zusammenfassung."""
     ctx = st.session_state.chat_context
     if ctx.get("klaerung_offen") or ctx.get("klaerung_fertig"):
         return
@@ -1882,7 +1658,7 @@ def klaerung_fragen():
     try:
         p = prompts.klaerung_prompts(profile, ctx)
         roh = _ki_json(p["system"], p["user"], temperatur=0.2)
-    except Exception:  # KI nicht erreichbar -> ohne Rückfrage weiter (Dialog bleibt bedienbar)
+    except Exception:
         ctx["klaerung_fertig"] = True
         return
     frage = str(roh.get("frage") or "").strip()
@@ -1899,7 +1675,6 @@ def klaerung_fragen():
 
 
 def klaerung_beantworten(antwort: str, mit_auswertung: bool = True):
-    """Speichert die Antwort zur offenen Rückfrage; erkennbare Angaben (z. B. Angebot) werden zusätzlich übernommen."""
     ctx = st.session_state.chat_context
     offen = ctx.pop("klaerung_offen", None) or {"frage": ""}
     st.session_state.chat_history.append({"role": "user", "content": antwort})
@@ -1912,12 +1687,10 @@ def klaerung_beantworten(antwort: str, mit_auswertung: bool = True):
         if isinstance(roh.get("angebot"), str) and roh["angebot"].strip():
             ctx["angebot"] = roh["angebot"].strip()
     except Exception:
-        pass  # die Antwort ist trotzdem gespeichert und geht an die Generierung
+        pass
 
 
 def contenttyp_festlegen(typ: str, quelle: str):
-    """Speichert den bestätigten bzw. gewählten Contenttyp im Dialogkontext.
-    quelle: immer „manuell“ (keine KI-Empfehlung)."""
     ctx = st.session_state.chat_context
     ctx["inhaltlicher_contenttyp"] = typ
     ctx["contenttyp_quelle"] = quelle
@@ -1925,7 +1698,6 @@ def contenttyp_festlegen(typ: str, quelle: str):
 
 
 def dialog_freitext(text: str):
-    """Freie Antwort: KI übernimmt alle erkennbaren Angaben (auch zu späteren Schritten)."""
     text = text.strip()
     if not text:
         return
@@ -1953,14 +1725,12 @@ def dialog_freitext(text: str):
                 ctx["contenttyp_quelle"] = "manuell"
     if ctx.get("kommunikationsziel") in ZIEL_OPTIONEN:
         ctx["wirkungsebene"] = prompts.wirkungsebene_zu_ziel(ctx["kommunikationsziel"])
-    if schritt == "modus":  # freie Antwort auf „Was möchtest du erstellen?“
+    if schritt == "modus":
         if roh.get("ideen_gewuenscht") and not ctx.get("thema"):
             ctx["content_type"] = "idee"
         elif any(roh.get(f) for f in ("thema", "angebot", "kommunikationsziel", "inhaltlicher_contenttyp")):
             ctx["modus"] = "beitrag"
     ideen = bool(roh.get("ideen_gewuenscht")) and naechster_schritt(ctx) == "thema"
-    # Wünscht sich die Person Ideen (oder weiß das Thema noch nicht), kommt KEINE Rückfrage, sondern direkt
-    # konkrete Ideen der KI.
     if roh.get("rueckmeldung") and not ideen:
         st.session_state.chat_history.append({"role": "assistant", "content": str(roh["rueckmeldung"])})
     if ideen:
@@ -1968,37 +1738,29 @@ def dialog_freitext(text: str):
 
 
 def chip_antwort(user_text: str, assistant_text: str = ""):
-    """Für reine Knopf-Auswahlen (Inhaltsart, Format, Personen): keine KI-Kosten."""
     st.session_state.chat_history.append({"role": "user", "content": user_text})
     if assistant_text:
         st.session_state.chat_history.append({"role": "assistant", "content": assistant_text})
 
 
 def angabe_aendern(schritt: str):
-    """Aus der Zusammenfassung: Angabe zurücksetzen – die Frage wird erneut gestellt."""
     ctx = st.session_state.chat_context
     ctx.pop(schritt, None)
     ctx.get("fragen", {}).pop(schritt, None)
-    if schritt == "wirkungsebene":  # neue Wirkung = Ziel neu wählen
+    if schritt == "wirkungsebene":
         ctx.pop("kommunikationsziel", None)
         ctx.get("fragen", {}).pop("kommunikationsziel", None)
-    if schritt == "kommunikationsziel":  # Ziel ändern = bei der Wirkung beginnen
+    if schritt == "kommunikationsziel":
         ctx.pop("wirkungsebene", None)
         ctx.get("fragen", {}).pop("wirkungsebene", None)
-    if schritt == "plattform_format":  # Story ↔ Feed: Inhalt (Bild bzw. Bild + Caption) neu ableiten
+    if schritt == "plattform_format":
         ctx.pop("content_type", None)
     if schritt == "inhaltlicher_contenttyp":
         ctx.pop("contenttyp_quelle", None)
 
 
 def pruefe_und_generiere(erzwingen: bool = False):
-    """Löst die Vorschlags-Generierung aus, sobald alle nötigen Angaben vorliegen:
-    Dialog (Thema, Wirkung, Art des Beitrags), content_type, plattform_format
-    und – falls ein Bild gebraucht wird – personen_im_bild.
-    erzwingen=True: manueller Start per Button, auch wenn das Modell
-    'bereit_zur_generierung' nicht gesetzt hat."""
     ctx = st.session_state.chat_context
-    # Erzeugt wird nur nach Bestätigung der Zusammenfassung (erzwingen=True) und mit allen Angaben
     if not erzwingen or naechster_schritt(ctx) != "zusammenfassung":
         return False
 
@@ -2012,7 +1774,7 @@ def pruefe_und_generiere(erzwingen: bool = False):
     try:
         erzeuge_vorschlaege_komplett(profile, ctx, bisherige_aspekte)
         navigiere("vorschlaege")
-    except Exception as e:  # alle Fehler abfangen (auch JSON-Fehler), damit die App bedienbar bleibt
+    except Exception as e:
         st.session_state.chat_history.append(
             {"role": "assistant", "content": f"⚠️ Generierung fehlgeschlagen: {e}"}
         )
@@ -2020,32 +1782,19 @@ def pruefe_und_generiere(erzwingen: bool = False):
     return True
 
 
-# --- Login / Registrierung -------------------------------------------------
-
-# --- Unternehmensprofil: gemeinsame Formularfelder ------------------------------
-# Werden bei der Registrierung, im Onboarding (ältere Konten) und auf der Profilseite
-# verwendet – so bleibt das Profil an allen Stellen identisch.
-
-# Leitfragen für Positionierung und Zielgruppe: (Schlüssel, Etikett im gespeicherten Text).
-# Gespeichert wird ein Text wie „Wer: …; Warum: …“ im bestehenden Profilfeld – mit Etiketten,
-# damit das Sprachmodell die Angaben einordnen und die App die Felder wieder befüllen kann.
 POSITIONIERUNG_FELDER = [("angebot", "Angebot"), ("fuer_wen", "Für wen"), ("besonderheit", "Besonderheit")]
 ZIELGRUPPE_FELDER = [("alter", "Altersgruppen"), ("wer", "Wer"), ("warum", "Warum"),
                      ("nutzung", "Nutzung"), ("zeitpunkt", "Zeitpunkt")]
-# Altersgruppen aus den Generationen der Arbeit abgeleitet (siehe db.ALTERSGRUPPEN)
 ALTER_KEINE = "Keine bestimmte Altersgruppe"
 ALTERSGRUPPEN = db.ALTERSGRUPPEN
 
 
 def leitfragen_text(teile: dict, felder: list) -> str:
-    """Setzt die Antworten zu „Etikett: Wert; …“ zusammen (leere Felder entfallen, „;“ → „,“,
-    Zeilenumbrüche → Leerzeichen)."""
     return "; ".join(f"{etikett}: {' '.join(teile[k].replace(';', ',').split())}"
                      for k, etikett in felder if (teile.get(k) or "").strip())
 
 
 def leitfragen_aufteilen(text: str, felder: list, freitext_feld: str) -> dict:
-    """Gegenstück zu leitfragen_text(). Alter Freitext ohne Etiketten landet im Feld freitext_feld."""
     nach_etikett = {etikett: k for k, etikett in felder}
     teile = {}
     for stueck in (text or "").split(";"):
@@ -2057,20 +1806,15 @@ def leitfragen_aufteilen(text: str, felder: list, freitext_feld: str) -> dict:
     return teile
 
 
-# Beispiel-Öffnungszeiten als Platzhalter (Mo–Do mit Mittagspause, Fr nur vormittags, Wochenende geschlossen)
 OEFFNUNGSZEIT_BEISPIEL = {"Mo": "z. B. 7:30–12:00 und 13:00–18:00 Uhr", "Di": "z. B. 7:30–12:00 und 13:00–18:00 Uhr",
                           "Mi": "z. B. 7:30–12:00 und 13:00–18:00 Uhr", "Do": "z. B. 7:30–12:00 und 13:00–18:00 Uhr",
                           "Fr": "z. B. 7:00–12:00 Uhr", "Sa": "z. B. geschlossen", "So": "z. B. geschlossen"}
 
 
 def logo_feld(profile: dict, key: str):
-    """Logo anzeigen und hochladen – AUSSERHALB des Formulars, damit ein neu gewähltes Logo sofort angezeigt wird
-    (in einem st.form kämen Uploads erst beim Absenden an). Gibt die hochgeladene Datei oder None zurück;
-    gespeichert wird sie mit dem Formular (profil_speichern)."""
     hat_logo = bool(profile.get("logo_path") and os.path.exists(profile["logo_path"]))
     neu = st.session_state.get(key)
     st.markdown("##### Logo")
-    # dezente Darstellung über style.css (.st-key-logo_feld_…); Knopftext je nachdem, ob schon ein Logo da ist
     with st.container(key="logo_feld_aendern" if (hat_logo or neu) else "logo_feld_neu"):
         l1, l2 = st.columns([1, 5], vertical_alignment="center")
         with l1:
@@ -2087,7 +1831,6 @@ def logo_feld(profile: dict, key: str):
 
 
 def profil_felder(profile: dict) -> dict:
-    """Zeichnet alle Profilfelder (innerhalb eines st.form des Aufrufers) und gibt die Werte zurück."""
     w = {}
     st.markdown("##### Unternehmen")
     w["unternehmensname"] = st.text_input("Unternehmensname *", profile.get("unternehmensname", ""),
@@ -2098,12 +1841,9 @@ def profil_felder(profile: dict) -> dict:
         placeholder="z. B. mehr Laufkundschaft am Vormittag, Stammkunden binden, Auszubildende gewinnen",
         help="Was soll Social Media für das Unternehmen erreichen?",
     )
-    # Positionierung über drei Leitfragen (Was tun wir? Für wen? Wie?); gespeichert als ein Text
-    # im bisherigen Feld „positionierung“, Teile mit „;“ getrennt – die Prompts bleiben unverändert.
     st.markdown("##### Positionierung")
     st.caption("Wofür steht dein Unternehmen? Beschreib möglichst ausführlich, was euch als Unternehmen auszeichnet.")
     pos = leitfragen_aufteilen(profile.get("positionierung", ""), POSITIONIERUNG_FELDER, "besonderheit")
-    # Größere Felder, damit die Angaben ausführlicher werden (ersetzt auch „Produkte & Leistungen“)
     p1, p2, p3 = st.columns(3, vertical_alignment="bottom")
     with p1:
         pos["angebot"] = st.text_area("Was bietet ihr an? *", pos.get("angebot", ""), height=140,
@@ -2126,7 +1866,6 @@ def profil_felder(profile: dict) -> dict:
     with a1:
         w["plz"] = st.text_input("PLZ *", profile.get("plz", ""), max_chars=5, placeholder="70794")
     with a2:
-        # Bestehende Konten: der frühere „Standort“ wird als Ort vorbelegt
         w["ort"] = st.text_input("Ort *", profile.get("ort", ""), placeholder="z. B. Filderstadt")
     k1, k2 = st.columns(2)
     with k1:
@@ -2166,18 +1905,14 @@ def profil_felder(profile: dict) -> dict:
                "die Beiträge ähnlich klingen wie eure eigenen Texte. Inhalte und Fakten werden nicht übernommen.")
     website_tonalitaet_feld(profile, w["website"])
 
-    # Zielgruppe über Leitfragen (Wer? Was? Warum? Wie?); gespeichert als ein Text im bisherigen
-    # Feld „zielgruppe“, Teile mit „;“ getrennt – die Prompts bleiben unverändert.
     st.markdown("##### Zielgruppe & Ansprache")
     st.caption("Beschreib eure Zielgruppe so genau wie möglich.")
     zg = leitfragen_aufteilen(profile.get("zielgruppe", ""), ZIELGRUPPE_FELDER, "wer")
     alter_vorher = [a.strip() for a in zg.get("alter", "").split(",")]
-    alter_vorher = [a for a in ALTERSGRUPPEN if a in alter_vorher]  # feste Reihenfolge
+    alter_vorher = [a for a in ALTERSGRUPPEN if a in alter_vorher]
     alter = st.pills("Welche Altersgruppen sollen angesprochen werden? * (mehrere möglich)", ALTERSGRUPPEN,
                      selection_mode="multi", default=alter_vorher)
     zg["alter"] = ", ".join(alter or [])
-    # Mehrzeilige Felder, deren Höhe sich dem Inhalt anpasst (langer Text bleibt vollständig sichtbar)
-    # Erste Zeile: Labels gleich hoch (das linke bricht um), damit beide Felder auf derselben Höhe beginnen
     with st.container(key="zg_zeile1"):
         z1, z2 = st.columns(2, vertical_alignment="top")
     with z1:
@@ -2231,7 +1966,6 @@ def profil_felder(profile: dict) -> dict:
 
 
 def profil_fehler(w: dict) -> list:
-    """Prüft die Eingaben aus profil_felder(); vereinheitlicht dabei die Öffnungszeiten (ändert w)."""
     fehler = []
     if not w["unternehmensname"].strip():
         fehler.append("Bitte den Unternehmensnamen angeben.")
@@ -2279,7 +2013,6 @@ def profil_fehler(w: dict) -> list:
 
 
 def profil_speichern(user_id: int, altes_profil: dict, w: dict, **extra):
-    """Speichert die Werte aus profil_felder() inkl. Logo/Schrift und liest ggf. die Website aus."""
     logo_path = altes_profil.get("logo_path", "")
     if w.get("logo_upload") is not None:
         logo_path = save_logo(w["logo_upload"], user_id)
@@ -2295,7 +2028,6 @@ def profil_speichern(user_id: int, altes_profil: dict, w: dict, **extra):
     website_nach_speichern(user_id, altes_profil, w.get("website", ""))
 
 
-# Hinweis: st.html entfernt SVG-Grafiken – Logo-Zeichen und Häkchen sind deshalb reine CSS-Formen.
 LOGO_HTML = """
 <div class="ce-login-logo"><div class="ce-plakette"></div><span>ContentEngine</span></div>
 """
@@ -2326,8 +2058,6 @@ MARKENFLAECHE_HTML = f"""
 
 
 def _login_modus() -> str:
-    """Umschalter Anmelden/Registrieren. Ein erneuter Klick auf den aktiven Eintrag hebt die Auswahl
-    auf (Wert None) – dann gilt der zuletzt gewählte Modus weiter."""
     wahl = st.segmented_control("Modus", ["Anmelden", "Registrieren"], key="login_modus",
                                 default="Anmelden", label_visibility="collapsed", width="stretch")
     if wahl:
@@ -2339,7 +2069,6 @@ def render_login():
     modus = st.session_state.get("login_modus") or st.session_state.get("login_modus_letzt", "Anmelden")
     with st.container(key="login_seite"):
         if modus == "Registrieren":
-            # Langes Formular: zentrierte, breite Karte statt geteilter Ansicht
             st.html(f'<div class="ce-reg-kopf">{LOGO_HTML}<small>Prototyp im Rahmen einer Bachelorarbeit</small></div>')
             with st.container(key="login_card_breit"):
                 if _login_modus() == "Registrieren":
@@ -2372,7 +2101,6 @@ def render_anmelden():
             st.error("E-Mail oder Passwort ist falsch.")
             return
         st.session_state.user_id = user_id
-        # Ältere Konten ohne vollständiges Profil holen das Onboarding nach
         if not db.get_profile(user_id).get("onboarding_done"):
             st.session_state.page = "onboarding"
         st.rerun()
@@ -2380,8 +2108,6 @@ def render_anmelden():
 
 
 def daten_export():
-    """Versteckter Datenexport für die Auswertung: nur mit ?export=1 im Link UND gesetztem ADMIN_PASSWORT
-    (Umgebungsvariable). Lädt Datenbank + uploads als ZIP herunter."""
     admin_passwort = os.environ.get("ADMIN_PASSWORT", "")
     if st.query_params.get("export") != "1" or not admin_passwort:
         return
@@ -2398,7 +2124,6 @@ def daten_export():
 
 
 def render_registrieren():
-    """Registrierung UND Unternehmensprofil in einem Schritt (ein Formular, ein Knopf)."""
     st.markdown("#### Konto erstellen")
     st.caption("Lege dein Konto und dein Unternehmensprofil an. Die Angaben werden bei jeder "
                "Content-Generierung automatisch berücksichtigt und lassen sich später unter „Profil“ ändern. "
@@ -2435,8 +2160,6 @@ def render_registrieren():
             st.rerun()
 
 
-# --- Onboarding: für ältere Konten ohne vollständiges Profil ----------------------
-
 def render_onboarding_page():
     st.html('<div style="height:32px"></div>')
     _, mid, _ = st.columns([1, 3, 1])
@@ -2462,8 +2185,6 @@ def render_onboarding_page():
                 navigiere("chat")
                 st.rerun()
 
-
-# --- Sidebar / Navigation ---------------------------------------------------
 
 def render_sidebar():
     profile = db.get_profile(st.session_state.user_id)
@@ -2497,7 +2218,7 @@ def render_sidebar():
             </div>
             """
         )
-        if st.session_state.get("evaluation"):  # nur über ?evaluation=1 erreichbar
+        if st.session_state.get("evaluation"):
             st.caption("Evaluationsmodus aktiv")
         with st.container(key="sidebar_logout"):
             st.button("Abmelden", key="nav_logout", width='content', on_click=abmelden)
@@ -2517,11 +2238,10 @@ def navigiere(ziel: str):
 
 def _mobil_navigieren(ziel: str):
     navigiere(ziel)
-    st.session_state["mobilnav_menue"] = False  # Menü nach der Auswahl schließen
+    st.session_state["mobilnav_menue"] = False
 
 
 def mobil_menue():
-    """Navigation auf dem Handy: Burgermenü oben rechts (am Desktop ausgeblendet, dort gilt die Sidebar)."""
     with st.popover(":material/menu:", key="mobilnav_menue", on_change="rerun", help="Menü"):
         for key, label in NAV_ITEMS:
             st.button(label, key=f"mnav_{key}", width="stretch", on_click=_mobil_navigieren, args=(key,),
@@ -2543,19 +2263,15 @@ def topbar(title: str, subtitle: str = ""):
                 mobil_menue()
 
 
-# --- Seite: Chat-Dialog ------------------------------------------------------
-
 def zeige_zusammenfassung(ctx: dict):
-    """Letzter Dialogschritt: alle Angaben prüfen, einzeln ändern, dann erzeugen (Human-in-the-loop)."""
     personen = {True: "mit Personen", False: "ohne Personen"}.get(ctx.get("personen_im_bild"), "–")
     zielgruppe = (db.get_profile(st.session_state.user_id).get("zielgruppe") or "").strip()
     zeilen = [("Thema", ctx.get("thema", "–"), "thema"),
               ("Wirkung", (_wirkung_label(WIRKUNGSEBENEN[ctx["wirkungsebene"]]) if ctx.get("wirkungsebene") in WIRKUNGSEBENEN else "–")
                + (f" ({ctx['wirkungsebene']})" if ctx.get("wirkungsebene") else ""), "wirkungsebene"),
-              ("Ziel", ctx.get("kommunikationsziel", "–"), None),  # ergibt sich aus der Wirkung
+              ("Ziel", ctx.get("kommunikationsziel", "–"), None),
               ("Inhalt", CONTENTTYP_OPTIONEN.get(ctx.get("inhaltlicher_contenttyp"), ("–",))[0],
                "inhaltlicher_contenttyp"),
-              # Zielgruppe (Eiring, 2026, Schritt 2) kommt aus der Registrierung; ändern im Profil
               ("Zielgruppe", (zielgruppe or "nicht angegeben") + " (aus deinem Profil)", None),
               ("Format", format_label(ctx.get("plattform_format")) + (f" · {verhaeltnis_aus(ctx)}" if ctx.get("plattform_format") else ""), "plattform_format")]
     if bild_erforderlich(ctx.get("content_type")):
@@ -2598,12 +2314,11 @@ def render_chat_page():
 
         profile = db.get_profile(st.session_state.user_id)
         if not st.session_state.chat_history:
-            st.session_state.chat_history.append({  # die Content-Engine duzt das Unternehmen immer
+            st.session_state.chat_history.append({
                 "role": "assistant",
                 "content": "Hallo! Ich führe dich in wenigen Schritten zum fertigen Beitrag. Was möchtest du erstellen?",
             })
 
-        # Nächste Frage der KI VOR dem Verlauf erzeugen, damit sie sofort sichtbar ist
         schritt = naechster_schritt(st.session_state.chat_context)
         if schritt in KI_SCHRITTE and schritt not in st.session_state.chat_context.get("fragen", {}):
             with st.spinner("Die Content-Engine formuliert die nächste Frage …"):
@@ -2625,9 +2340,6 @@ def render_chat_page():
             for m in st.session_state.chat_history:
                 rolle = "user" if m["role"] == "user" else "assistant"
                 avatar_kuerzel = "→" if rolle == "assistant" else user_initialen
-                # Inline-Styles statt nur CSS-Klassen: st.html-Blöcke werden teils
-                # isoliert gerendert, dann greift das globale CSS (row-reverse) nicht
-                # zuverlässig und Nutzer-/Bot-Nachrichten sehen gleich aus.
                 ausrichtung = "flex-direction:row-reverse;" if rolle == "user" else ""
                 bubble_style = (
                     "background:#E8DBCD;border-top-right-radius:4px;max-width:420px;"
@@ -2677,7 +2389,6 @@ def render_chat_page():
                                        key="auswahl_beitragsart")
                 schluessel = f"{'ig' if plattform == 'instagram' else 'fb'}_{art}"
                 with c_vh:
-                    # Feed und Karussell: das Unternehmen wählt 4:5 oder 1:1
                     if verhaeltnis_waehlbar(schluessel):
                         verhaeltnis = st.selectbox("Seitenverhältnis", list(VERHAELTNIS_OPTIONEN),
                                                    format_func=VERHAELTNIS_OPTIONEN.get, key="auswahl_verhaeltnis")
@@ -2691,7 +2402,6 @@ def render_chat_page():
                         ctx["seitenverhaeltnis"] = verhaeltnis if verhaeltnis_waehlbar(schluessel) else ""
                         chip_antwort(f"Format: {format_label(schluessel)} · {spec['verhaeltnis']}")
                         if ctx.get("content_type") == "idee":
-                            # „Nur Idee“: keine Fragen nach Thema und Ziel – direkt verschiedene Contentvorschläge
                             ideen_direkt_erzeugen(ctx)
                         st.rerun()
 
@@ -2800,7 +2510,7 @@ def render_chat_page():
 
         nutzer_text = st.chat_input("Eigene Antwort schreiben …")
         if nutzer_text:
-            if schritt == "ideen":  # „Nur Idee“: Text = Themenwunsch für neue Ideen
+            if schritt == "ideen":
                 st.session_state.chat_history.append({"role": "user", "content": nutzer_text})
                 ctx["thema"] = nutzer_text.strip()
                 ideen_direkt_erzeugen(ctx)
@@ -2809,8 +2519,6 @@ def render_chat_page():
                     dialog_freitext(nutzer_text)
             st.rerun()
 
-
-# --- Seite: Vorschläge -------------------------------------------------------
 
 def _bild_platzhalter(text: str, score=None):
     badge = f'<div class="ce-score-badge">● {html.escape(str(score))} Markenpassung</div>' if score is not None else ""
@@ -2825,10 +2533,7 @@ def _bild_platzhalter(text: str, score=None):
     )
 
 
-
-
 def render_ideen(data: dict, ctx: dict):
-    """„Nur Idee“: Ideen-Karten statt fertiger Beiträge (keine Caption, kein Bild, keine Freigabe)."""
     ideen = data.get("ideen") or []
     st.caption(f"Ideen für {format_label(ctx.get('plattform_format'))} – das sind nur Vorschläge, was du "
                "umsetzen könntest, noch keine fertigen Beiträge.")
@@ -2838,7 +2543,7 @@ def render_ideen(data: dict, ctx: dict):
     for n, idee in enumerate(ideen):
         with cols[n % len(cols)]:
             with st.container(border=True):
-                typ = (CONTENTTYP_OPTIONEN.get(str(idee.get("contenttyp", "")).lower()) or (idee.get("contenttyp", ""),))[0]  # wie im Dialog
+                typ = (CONTENTTYP_OPTIONEN.get(str(idee.get("contenttyp", "")).lower()) or (idee.get("contenttyp", ""),))[0]
                 st.markdown(f"**Idee {n + 1}: {idee.get('titel', '')}**")
                 angaben = [f"Contenttyp: {typ}" if typ else "", f"Ziel: {idee['ziel']}" if idee.get("ziel") else ""]
                 if any(angaben):
@@ -2897,7 +2602,7 @@ def render_vorschlaege_page():
             if (profile.get("ci_schrift") or profile.get("ci_schrift_datei")) and not pfad:
                 zeige_schrift_status(profile)
         ansicht = None
-        if data.get("evaluation"):  # Evaluationsmodus: zwischen Variante A und B umschalten
+        if data.get("evaluation"):
             ansicht = st.segmented_control("Variante", ["A", "B"], default="A", key="eval_ansicht",
                                            format_func=lambda v: {"A": "Variante 1",
                                                                   "B": "Variante 2"}[v]) or "A"
@@ -2925,18 +2630,16 @@ def render_vorschlaege_page():
 
             with col:
                 with st.container(border=True):
-                    fb_plaetze = {}  # Platz für das Feedback direkt unter jedem Textfeld
+                    fb_plaetze = {}
                     fertiges_bild = None
                     bild = None
                     if mit_bild:
-                        # 1) Basisbild bestimmen: eigenes Foto ODER KI-Bild
                         if bild_quelle_feld == "upload":
                             bild = st.session_state.get(k("bild"))
                             basis_bytes = bild.getvalue() if bild else None
                         else:
                             basis_bytes = st.session_state.get(k("ki_bild"))
 
-                        # 2) Headline aufs Bild legen (CI-Farbe und -Schrift)
                         headline = hart_kuerzen(st.session_state.get(k("headline"), standard_hl),
                                                 spec["ueberschrift_max"])
                         text_aufs_bild = st.session_state.get(f"textbild_{i}", True)
@@ -2955,9 +2658,8 @@ def render_vorschlaege_page():
                                     verhaeltnis=verhaeltnis,
                                     textflaeche=st.session_state.get(f"textflaeche_{i}", False),
                                     flaeche_deckkraft=st.session_state.get(f"deckkraft_{i}", 100),
-                                    # Story: CTA als Knopf im Bild; Feed: CTA in der Caption
                                     cta=st.session_state.get(f"cta_{i}", post.get("cta", "")) if text_aufs_bild else "",
-                                    ki_bild=bild_quelle_feld == "ki",  # Kennzeichnung „KI-generiert“ (Art. 50 KI-VO)
+                                    ki_bild=bild_quelle_feld == "ki",
                                 )
                             except Exception as e:
                                 st.error(f"Bild konnte nicht verarbeitet werden: {e}")
@@ -2988,7 +2690,6 @@ def render_vorschlaege_page():
                     if karussell and mit_bild:
                         karussell_steuerung(i, j, slides, profile, ctx, post, plattform)
 
-                    # Nur „Post n“ – der Unteraspekt ist eine interne Vorgabe und wird nicht angezeigt
                     st.markdown(f"**Post {nummer}**"
                                 + (f" · Karussell mit {len(slides)} Karten" if karussell else ""))
 
@@ -3024,18 +2725,16 @@ def render_vorschlaege_page():
                                     except Exception as e:
                                         st.error(str(e))
 
-                        # Öffnet sich automatisch, wenn Feedback ein Feld darin betrifft
                         if st.session_state.pop(f"textexp_oeffnen_{i}", False):
                             st.session_state[f"textexp_{i}"] = True
                         with st.expander("Texte der Karten und Logo" if karussell else "Text und Logo auf dem Bild",
                                          key=f"textexp_{i}", on_change="rerun"):
                             st.checkbox("Text aufs Bild legen", value=True, key=f"textbild_{i}")
-                            textflaeche_haken(i)  # bei den übrigen Bild-Einstellungen
+                            textflaeche_haken(i)
                             if logo_vorhanden(bild_profil):
                                 st.radio("Logo", list(LOGO_STILE), format_func=LOGO_STILE.get, key=f"logo_{i}",
                                          horizontal=True)
                             if karussell:
-                                # Karussell: je Karte eine eigene Headline (aufs Bild) und ein Text zur Karte
                                 for x, karte in enumerate(slides):
                                     st.markdown(f"**Karte {x + 1}**")
                                     st.text_input("Headline", hart_kuerzen(karte["headline"], spec["ueberschrift_max"]),
@@ -3050,20 +2749,18 @@ def render_vorschlaege_page():
                                          + (f" Max. {spec['ueberschrift_max']} Zeichen." if spec["ueberschrift_max"] else ""),
                                 )
                                 fb_plaetze["headline"] = st.container()
-                            if ohne_caption(plattform):  # Story: keine Caption -> CTA als Knopf im Bild
+                            if ohne_caption(plattform):
                                 st.text_input("Call-to-Action (Knopf im Bild)", post.get("cta", ""), key=f"cta_{i}",
                                               help="Handlungsaufforderung (AIDA: Action, Appell nach Schulz von Thun). "
                                                    "Steht als Knopf unter der Headline. Leer lassen = kein Knopf.")
                                 fb_plaetze["cta"] = st.container()
 
                     regel = hinweise.hashtag_regel_gilt(plattform)
-                    if ohne_caption(plattform):  # Story: keine Caption, keine Hashtags
+                    if ohne_caption(plattform):
                         caption = caption_text = edited_caption = ""
                         st.caption("Storys werden ohne Caption veröffentlicht.")
                     else:
                         if regel and not post.get("hashtags_liste"):
-                            # Absicherung: Hashtags stehen noch im Text (z. B. Aufbereitung abgebrochen) ->
-                            # abtrennen und nach der Regel aufbauen: 1. Unternehmensname, 2. Ort, dann thematisch
                             caption, tags_im_text = hinweise.trenne_hashtags(caption)
                             vorschlaege = [t if str(t).startswith("#") else f"#{t}" for t in (post.get("hashtags") or [])]
                             post["full_caption"] = caption
@@ -3074,7 +2771,6 @@ def render_vorschlaege_page():
                         )
                         fb_plaetze["caption"] = st.container()
                         if regel:
-                            # Feed/Karussell: Hashtags in eigener Zeile, zählen nicht zum Primärtext-Limit
                             hashtag_zeile = st.text_input(
                                 "Hashtags", " ".join(post.get("hashtags_liste") or []), key=f"hashtags_{i}",
                                 help="Genau 5 Hashtags: 1. Unternehmensname, 2. Ort, 3.–5. thematisch. "
@@ -3097,7 +2793,6 @@ def render_vorschlaege_page():
                                                 st.session_state.get(f"headline_{i}", "") if mit_bild else ""):
                         st.warning(hinweis, icon="⚠️")
 
-                    # Automatische Hinweise (CI-Vorgaben, Anrede, veraltete Daten, Hashtag-Regel)
                     plant = st.session_state.get(f"aktion_{i}") == "Für Kalender einplanen"
                     stichtag = st.session_state.get(f"datum_{i}") if plant else None
                     zeige_ci_hinweise(
@@ -3110,7 +2805,6 @@ def render_vorschlaege_page():
                         text_key=f"caption_{i}",
                     )
 
-                    # Konstruktiv-kritisches Feedback auf Wunsch (Knopf immer sichtbar), für alle Formate gleich
                     generiert = textelemente_standard(post, plattform, ctx, spec, caption)
                     eingaben = textelemente_aus_eingaben(i, generiert)
                     bild_konzept = ((st.session_state.get(f"ki_prompt_{i}", "") if bild_quelle_feld == "ki"
@@ -3120,11 +2814,9 @@ def render_vorschlaege_page():
                     zeige_ueberarbeiten(i, profile, ctx, post, spec, feedback,
                                         mit_bild, bild_quelle_feld, plattform, generiert)
 
-                    wunsch = st.session_state.get("wunsch_datum")  # im Kalender angetippter Tag
+                    wunsch = st.session_state.get("wunsch_datum")
                     with st.expander("Jetzt veröffentlichen oder für Kalender einplanen", expanded=bool(wunsch)):
-                        # Startwerte nur setzen, wenn das Feld noch nicht im Session State steht
-                        # (der Kalender belegt es ggf. vor – beides zusammen löst eine Streamlit-Warnung aus)
-                        start = lambda key, wert: {} if key in st.session_state else wert  # noqa: E731
+                        start = lambda key, wert: {} if key in st.session_state else wert
                         aktion = st.radio(
                             "Aktion", ["Jetzt veröffentlichen", "Für Kalender einplanen"],
                             key=f"aktion_{i}", label_visibility="collapsed",
@@ -3138,20 +2830,18 @@ def render_vorschlaege_page():
                             geplante_zeit = st.time_input("Uhrzeit", key=f"zeit_{i}",
                                                           **start(f"zeit_{i}", {"value": datetime.time(9, 0) if wunsch else "now"}))
 
-                        # Faktencheck vor der Freigabe (nur gegen das Profil)
                         fc_key = f"faktencheck_{i}"
                         entwurf = {
                             "caption": edited_caption,
                             "headline": (" | ".join(st.session_state.get(sk("headline", i, x), sl["headline"]) for x, sl in enumerate(slides)) if karussell else st.session_state.get(f"headline_{i}", "")) if mit_bild else "", "kartentexte": [st.session_state.get(sk("kartentext", i, x), sl["text"]) for x, sl in enumerate(slides)] if karussell else [],
                             "angebot": st.session_state.get(f"angebot_{i}", "") if mit_bild else "",
                             "geplantes_datum": geplantes_datum.isoformat() if geplantes_datum else "",
-                            # vom Unternehmen im Dialog bestätigte Angaben (Rückfragen) gelten als belegt
                             "bestaetigte_angaben_aus_dialog": [f"{k['frage']} → {k['antwort']}"
                                                                for k in ctx.get("klaerungen", [])],
                         }
                         signatur = json.dumps(entwurf, sort_keys=True, ensure_ascii=False)
                         fc = st.session_state.get(fc_key)
-                        if fc and fc["signatur"] != signatur:  # Text geändert -> alter Check gilt nicht mehr
+                        if fc and fc["signatur"] != signatur:
                             st.session_state.pop(fc_key)
                             fc = None
                         freigeben = False
@@ -3179,8 +2869,6 @@ def render_vorschlaege_page():
                         if freigeben:
                             try:
                                 image_url, slide_urls, karten_bilder = "", "", []
-                                # Das FERTIGE Werbebild (inkl. Text) wird in beiden Fällen dauerhaft
-                                # gespeichert – der Beitrag erscheint danach im Kalender.
                                 if mit_bild and karussell:
                                     karten_bilder = [b for b in karussell_fertige_bilder(i, slides, plattform, bild_profil, ctx) if b]
                                     urls = [speichere_generiertes_bild(b, st.session_state.user_id) for b in karten_bilder]
@@ -3190,10 +2878,6 @@ def render_vorschlaege_page():
                                     image_url = speichere_generiertes_bild(fertiges_bild, st.session_state.user_id)
 
                                 if aktion == "Jetzt veröffentlichen":
-                                    # Simulierte Veröffentlichung (siehe render_social_media_simulation):
-                                    # kein echter Meta-Graph-API-Call, da das verknüpfte Instagram-/
-                                    # Facebook-Konten je Testnutzer:in voraussetzen würde.
-                                    # Gespeichert wird trotzdem: Status „veröffentlicht“, Zeitpunkt = jetzt.
                                     jetzt = datetime.datetime.now()
                                     db.add_scheduled_post(
                                         user_id=st.session_state.user_id, aspekt=aspekt, caption=edited_caption,
@@ -3239,15 +2923,10 @@ def render_vorschlaege_page():
                     st.error(f"Generierung fehlgeschlagen: {e}")
 
 
-
-# --- Seite: Kalender ----------------------------------------------------------
-
 STATUS_TEXT = {"geplant": "Geplant · freigegeben", "veroeffentlicht": "Veröffentlicht"}
 
 
 def post_titel(p: dict) -> str:
-    """Kalender: Beiträge heißen nur „Post 1“, „Post 2“ … (fortlaufend nach Termin) – der Unteraspekt wird nicht
-    angezeigt."""
     alle = db.list_scheduled_posts(p.get("user_id") or st.session_state.user_id)
     ids = [x["id"] for x in sorted(alle, key=lambda x: (x["scheduled_date"], x["scheduled_time"], x["id"]))]
     return f"Post {ids.index(p['id']) + 1}" if p.get("id") in ids else "Post"
@@ -3261,7 +2940,6 @@ def _beitrag_kurz(p: dict) -> str:
 
 
 def _beitrag_tooltip(p: dict) -> str:
-    """Vorschau beim Darüberfahren mit der Maus (Streamlit-Tooltip, Markdown)."""
     caption = (p.get("caption") or "").replace("\n", " ")
     if len(caption) > 180:
         caption = caption[:179] + "…"
@@ -3273,7 +2951,6 @@ def _beitrag_tooltip(p: dict) -> str:
 
 @st.cache_data(show_spinner=False, max_entries=64)
 def _vorschaubild_datenurl(pfad: str) -> str:
-    """Verkleinertes Bild als data-URL (lokale Dateien kann der Browser nicht direkt laden)."""
     from PIL import Image
     import io
     with Image.open(pfad) as im:
@@ -3285,7 +2962,6 @@ def _vorschaubild_datenurl(pfad: str) -> str:
 
 
 def _vorschaubild_html(image_url: str) -> str:
-    """Kleines Vorschaubild für „Als Nächstes geplant“; ohne Bild bleibt der Platzhalter."""
     src = ""
     quelle = bild_fuer_anzeige(image_url)
     if isinstance(quelle, str):
@@ -3301,15 +2977,12 @@ def _vorschaubild_html(image_url: str) -> str:
 
 
 def _dialog_zustand_leeren():
-    """Eingaben eines früher geöffneten Dialogs verwerfen (sonst tauchen ungespeicherte Änderungen wieder auf)."""
     for key in [k for k in st.session_state.keys() if str(k).startswith("dlg_")]:
         del st.session_state[key]
 
 
 @st.dialog("Beitrag", width="large")
 def beitrag_dialog(post_id: int):
-    """Detailansicht: Vorschau, Caption und Termin bis zur Veröffentlichung änderbar,
-    veröffentlichen oder löschen (Human-in-the-loop)."""
     uid = st.session_state.user_id
     profile = db.get_profile(uid)
     p = db.get_scheduled_post(uid, post_id)
@@ -3324,7 +2997,7 @@ def beitrag_dialog(post_id: int):
     cap_key = f"dlg_caption_{post_id}"
     tag_key = f"dlg_hashtags_{post_id}"
     regel = hinweise.hashtag_regel_gilt(p.get("plattform_format"))
-    if regel:  # Feed/Karussell: Text und Hashtag-Zeile getrennt bearbeiten
+    if regel:
         gespeicherter_text, gespeicherte_tags = hinweise.trenne_hashtags(p["caption"])
         st.session_state.setdefault(cap_key, gespeicherter_text)
         st.session_state.setdefault(tag_key, " ".join(gespeicherte_tags))
@@ -3343,7 +3016,7 @@ def beitrag_dialog(post_id: int):
             with c2:
                 zeit = st.time_input("Uhrzeit", value=datetime.time.fromisoformat(p["scheduled_time"]),
                                      key=f"dlg_zeit_{post_id}")
-            if ohne_caption(p.get("plattform_format")):  # Story: keine Caption
+            if ohne_caption(p.get("plattform_format")):
                 caption_text = ""
             else:
                 caption_text = st.text_area("Caption", key=cap_key, height=160,
@@ -3382,7 +3055,7 @@ def beitrag_dialog(post_id: int):
                     if aenderungen_speichern():
                         db.mark_post_published(st.session_state.user_id, post_id)
                         st.session_state.kalender_vorschau = db.get_scheduled_post(uid, post_id)
-                        st.rerun()  # schließt den Dialog, Kalender zeigt die (simulierte) Veröffentlichung
+                        st.rerun()
             with b3:
                 if st.button("Löschen", key=f"dlg_loeschen_btn_{post_id}", width="stretch"):
                     st.session_state[f"dlg_loeschen_{post_id}"] = True
@@ -3410,7 +3083,6 @@ def beitrag_dialog(post_id: int):
 
 @st.dialog("Beitrag einplanen")
 def tag_dialog(iso: str):
-    """Klick/Tipp auf einen Kalendertag: Beitrag für diesen Tag einplanen?"""
     tag = datetime.date.fromisoformat(iso)
     st.markdown(f"#### {datum_lang(tag)}")
     am_tag = [p for p in db.list_scheduled_posts(st.session_state.user_id) if p["scheduled_date"] == iso]
@@ -3431,7 +3103,6 @@ def tag_dialog(iso: str):
     st.write("Möchtest du an diesem Tag einen weiteren Beitrag einplanen?" if am_tag
              else "Möchtest du an diesem Tag einen Beitrag einplanen?")
     if st.button("Neuen Beitrag erstellen", type="primary", width="stretch"):
-        # Frischer Dialog; der Termin wird später bei den Vorschlägen vorausgewählt
         st.session_state.wunsch_datum = tag
         st.session_state.chat_context = {}
         st.session_state.chat_history = []
@@ -3495,14 +3166,11 @@ def render_kalender_page():
                         datum = datetime.date(year, month, tag)
                         iso = datum.isoformat()
                         art = "heute" if datum == heute else "vergangen" if datum < heute else "tag"
-                        # „_mitpost“: auf dem Handy als Punkt unter der Tageszahl markiert (Beiträge selbst in der Liste)
                         markierung = "_mitpost" if posts_by_day.get(tag) else ""
                         with st.container(border=True, key=f"kalzelle_{art}{markierung}_{iso}"):
-                            # Tageszahl: Klick fragt, ob hier ein Beitrag eingeplant werden soll
                             if st.button(f"**{tag}**" if art == "heute" else str(tag), key=f"kaltag_{iso}",
                                          type="tertiary", help=f"{datum_lang(datum)} – Beitrag einplanen"):
                                 st.session_state.kal_oeffnen = ("tag", iso)
-                            # Beiträge: Maus darüber = Vorschau (Tooltip), Klick = Detailansicht
                             for p in posts_by_day.get(tag, []):
                                 if st.button(_beitrag_kurz(p), key=f"kalpost_{p['status']}_{p['id']}",
                                              help=_beitrag_tooltip(p), width="stretch"):
@@ -3536,7 +3204,6 @@ def render_kalender_page():
                 with c_b:
                     if st.button("Veröffentlichen", key=f"publish_{p['id']}", width="stretch"):
                         db.mark_post_published(st.session_state.user_id, p["id"])
-                        # Vorschau merken statt direkt anzeigen + rerun (sonst verschwindet sie sofort)
                         st.session_state.kalender_vorschau = db.get_scheduled_post(st.session_state.user_id, p["id"])
                         st.rerun()
 
@@ -3555,7 +3222,6 @@ def render_kalender_page():
                 navigiere("chat" if not st.session_state.vorschlaege else "vorschlaege")
                 st.rerun()
 
-    # Dialog öffnen (immer nur einer pro Durchlauf)
     ziel = st.session_state.pop("kal_oeffnen", None)
     if ziel:
         _dialog_zustand_leeren()
@@ -3565,16 +3231,11 @@ def render_kalender_page():
             tag_dialog(ziel[1])
 
 
-# --- Seite: Unternehmensprofil -------------------------------------------------
-
 def _website_norm(url: str) -> str:
     return (url or "").strip().rstrip("/").lower().removeprefix("https://").removeprefix("http://").removeprefix("www.")
 
 
 def website_tonalitaet_feld(profile: dict, url: str):
-    """Direkt unter dem Website-Feld: Die Website wird NUR ausgelesen, wenn der
-    Knopf aktiv angeklickt wird. Das Ergebnis wird angezeigt und beim Speichern des Profils übernommen.
-    Steht in einem st.form – deshalb form_submit_button (löst nicht das Speichern aus)."""
     if st.form_submit_button("Tonalität der Website auslesen", key="website_auslesen"):
         if not (url or "").strip():
             st.warning("Bitte zuerst eine Website eintragen.")
@@ -3609,7 +3270,6 @@ def website_tonalitaet_feld(profile: dict, url: str):
 
 
 def website_nach_speichern(user_id: int, altes_profil: dict, website: str):
-    """Übernimmt beim Speichern die per Knopf ausgelesene Tonalität. Kein automatisches Auslesen mehr. Wurde die Website geändert oder entfernt, wird die alte Tonalität gelöscht."""
     website = (website or "").strip()
     neu = st.session_state.pop("website_ausgelesen", None)
     if website and neu and _website_norm(neu["url"]) == _website_norm(website):
@@ -3645,13 +3305,9 @@ def render_profil_page():
         zeige_schrift_status(aktuell)
 
 
-# --- Haupt-Routing -----------------------------------------------------------
-
 if st.session_state.user_id is None:
     render_login()
 elif st.session_state.page == "onboarding":
-    # Bewusst ohne Sidebar: die einmalige Profil-Abfrage muss abgeschlossen werden,
-    # bevor der Rest der App (Dialog, Vorschläge, Kalender) zugänglich ist.
     render_onboarding_page()
 else:
     render_sidebar()

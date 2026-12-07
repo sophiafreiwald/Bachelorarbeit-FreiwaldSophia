@@ -1,15 +1,3 @@
-"""Werbebild-Komposition: legt Headline und Logo auf ein Basisbild.
-
-Bewusst per Code (Pillow) und NICHT durch das Bildmodell selbst:
-  * Rechtschreibung inkl. Umlaute ist garantiert korrekt (Bildmodelle verschreiben
-    sich bei Text, besonders auf Deutsch),
-  * funktioniert identisch für hochgeladene Produktfotos (z. B. die echte Brezel,
-    die nicht von einer KI verändert werden soll) und für KI-generierte Bilder,
-  * CI-Farben, Schrift und Logo werden exakt eingehalten,
-  * Text ist nachträglich editierbar, ohne das Bild neu (und kostenpflichtig) zu erzeugen,
-  * dauert Millisekunden statt Sekunden.
-"""
-
 import glob
 import io
 import os
@@ -18,20 +6,17 @@ import urllib.request
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-# Muss zu WERBEBILD_VERSION_ERWARTET in app.py passen (erkennt veraltete Dateien)
-VERSION = 23  # 23: Deckkraft der Farbfläche hinter der Headline einstellbar; 22: neutrale Headline ohne CI für Variante B; 21: Kennzeichnung „KI-generiert“ auf KI-Bildern; 19: Story mit CTA-Knopf
+VERSION = 23
 
-# Zielformate in Pixeln (Plattformtabelle der Arbeit): Feed/Karussell 4:5 = 1080 × 1350, 1:1 = 1080 × 1080, Story 9:16 = 1080 × 1920.
 FORMATE = {
     "ig_feed": (1080, 1350), "ig_karussell": (1080, 1350), "ig_story": (1080, 1920),
     "fb_feed": (1080, 1350), "fb_karussell": (1080, 1350), "fb_story": (1080, 1920),
 }
-# Feed und Karussell: 4:5 oder 1:1 nach Wahl des Unternehmens
 VERHAELTNIS_MASSE = {"4:5": (1080, 1350), "1:1": (1080, 1080)}
 
 SCHRIFT_VERZEICHNIS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 GOOGLE_CACHE = os.path.join(SCHRIFT_VERZEICHNIS, "_google")
-_google_fehlversuche = set()  # nicht bei jedem Rerun erneut versuchen
+_google_fehlversuche = set()
 
 
 def _hex_zu_rgb(farbe: str, fallback=(201, 83, 46)):
@@ -44,9 +29,7 @@ def _hex_zu_rgb(farbe: str, fallback=(201, 83, 46)):
         return fallback
 
 
-
 def _luminanz(rgb) -> float:
-    """Relative Luminanz nach WCAG 2.x."""
     def kanal(c):
         c = c / 255
         return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
@@ -55,14 +38,11 @@ def _luminanz(rgb) -> float:
 
 
 def kontrast(a, b) -> float:
-    """WCAG-Kontrastverhältnis (1 bis 21)."""
     la, lb = sorted((_luminanz(a), _luminanz(b)), reverse=True)
     return (la + 0.05) / (lb + 0.05)
 
 
 def _google_font_laden(name: str):
-    """Lädt eine Google-Font (fett) einmalig als TTF in fonts/_google/ herunter.
-    Funktioniert nur, wenn die Schrift bei Google Fonts existiert und Internet da ist."""
     if not name or name in _google_fehlversuche:
         return None
     ziel = os.path.join(GOOGLE_CACHE, f"{name.replace(' ', '')}-Bold.ttf")
@@ -73,7 +53,6 @@ def _google_font_laden(name: str):
         for url in (f"https://fonts.googleapis.com/css2?family={familie}:wght@700",
                     f"https://fonts.googleapis.com/css2?family={familie}"):
             try:
-                # Einfacher User-Agent -> Google liefert TTF statt WOFF2
                 req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/4.0"})
                 css = urllib.request.urlopen(req, timeout=8).read().decode("utf-8")
             except Exception:
@@ -91,12 +70,6 @@ def _google_font_laden(name: str):
 
 
 def finde_schriftdatei(name: str, schrift_datei: str = "", fett: bool = True):
-    """Sucht die CI-Schrift und gibt (pfad, quelle) zurück. Reihenfolge:
-    1. im Profil hochgeladene Schriftdatei (zuverlässigster Weg, auch für Hausschriften)
-    2. Ordner fonts/ neben der App
-    3. auf dem Rechner installierte Systemschriften
-    4. automatischer Download von Google Fonts
-    Wird nichts gefunden: (None, "ersatz")."""
     if schrift_datei and os.path.exists(schrift_datei):
         return schrift_datei, "Hochgeladene Schriftdatei"
     name = (name or "").strip()
@@ -143,8 +116,6 @@ def finde_schrift(name: str, groesse: int, fett: bool = True, schrift_datei: str
 
 
 def _wort_trennen(draw, wort, schrift, max_breite):
-    """Notlösung für Wörter, die selbst in kleinster Schrift breiter als das Bild sind:
-    in Stücke mit Trennstrich zerlegen, die jeweils in die Zeile passen."""
     teile, rest = [], wort
     while rest and draw.textlength(rest, font=schrift) > max_breite:
         n = len(rest) - 1
@@ -158,7 +129,7 @@ def _wort_trennen(draw, wort, schrift, max_breite):
 def _umbrechen(draw, text, schrift, max_breite, trennen=False):
     zeilen, aktuell = [], ""
     woerter = []
-    for wort in re.split(r"[ \t\n]+", text.strip()):  # NICHT split(): das trennt auch am geschützten Leerzeichen
+    for wort in re.split(r"[ \t\n]+", text.strip()):
         woerter += _wort_trennen(draw, wort, schrift, max_breite) if trennen else [wort]
     for wort in woerter:
         probe = f"{aktuell} {wort}".strip()
@@ -174,9 +145,6 @@ def _umbrechen(draw, text, schrift, max_breite, trennen=False):
 
 
 def _passende_zeilen(draw, text, schrift_name, schrift_datei, groesse, max_breite, max_zeilen=3):
-    """Schriftgröße so lange verkleinern, bis der Text in höchstens max_zeilen Zeilen passt UND keine Zeile breiter
-    als max_breite ist (auch bei langen Einzelwörtern wie „Lieblingshochzeitsblumen“). Reicht das bis zur
-    Mindestgröße nicht, werden überlange Wörter mit Trennstrich umbrochen. Gibt (schrift, groesse, zeilen) zurück."""
     mindest = max(22, int(groesse * 0.45))
     while True:
         schrift = finde_schrift(schrift_name, groesse, fett=True, schrift_datei=schrift_datei)
@@ -190,25 +158,13 @@ def _passende_zeilen(draw, text, schrift_name, schrift_datei, groesse, max_breit
     return schrift, groesse, zeilen[:max_zeilen]
 
 
-
-# --- Headline auf dem Bild ------------------------------------------------------------------
-# Gestaltung: Headline waagerecht und senkrecht zentriert (Dang et al., 2026), in der Primärfarbe und der
-# CI-Schrift. CTA: Feed/Karussell in der Caption, Story (ohne Caption) als Knopf unter der Headline im Bild
-#. Kein Störer, kein Schleier, keine Kontur, kein Schatten. Lesbarkeit bei Bedarf über den
-# Haken „Farbfläche“ (textflaeche=True) je Beitrag.
-
 def flaechen_textfarbe(primaer, sekundaer=None):
-    """Schriftfarbe AUF der Textfläche in der Primärfarbe: Sekundärfarbe, wenn sie sich ausreichend (mind. 3:1,
-    WCAG-Richtwert für große Schrift) von der Primärfarbe abhebt, sonst Weiß oder Dunkel. Hängt nur von den
-    CI-Farben ab – dadurch bei allen Beiträgen eines Unternehmens gleich."""
     if sekundaer and kontrast(sekundaer, primaer) >= 3:
         return sekundaer
     return max([(255, 255, 255), (26, 24, 22)], key=lambda c: kontrast(c, primaer))
 
 
 def _textflaeche(bild, zeilen_pos, schrift, groesse, primaer, deckkraft=100):
-    """Abgerundetes Feld in der Primärfarbe eng um den Headline-Block; deckkraft in Prozent (100 = deckend,
-    0 = unsichtbar)."""
     draw = ImageDraw.Draw(bild)
     boxen = [draw.textbbox((x, y), z, font=schrift) for (x, y), z in zeilen_pos]
     pad_x, pad_y = int(groesse * 0.45), int(groesse * 0.3)
@@ -226,7 +182,6 @@ def _textflaeche(bild, zeilen_pos, schrift, groesse, primaer, deckkraft=100):
 
 
 def _cta_knopf(cta, schrift_name, schrift_datei, groesse):
-    """Maße und Schrift des CTA-Knopfs: (schrift, textbox, breite, hoehe, pad_x, pad_y)."""
     schrift = finde_schrift(schrift_name, groesse, fett=True, schrift_datei=schrift_datei)
     tb = ImageDraw.Draw(Image.new("RGB", (1, 1))).textbbox((0, 0), cta, font=schrift)
     pad_x, pad_y = int(groesse * 0.9), int(groesse * 0.55)
@@ -235,15 +190,13 @@ def _cta_knopf(cta, schrift_name, schrift_datei, groesse):
 
 def _headline_mittig(bild, headline, primaer, sekundaer, schrift_name, schrift_datei, textflaeche=False, cta="",
                      flaeche_deckkraft=100):
-    """Headline waagerecht und senkrecht zentriert, höchstens 3 Zeilen, so groß wie möglich. Mit cta (Story):
-    darunter ein abgerundeter Knopf in der Primärfarbe; Headline und Knopf sind zusammen zentriert."""
     if not headline and not cta:
         return bild
     breite, hoehe = bild.size
     draw = ImageDraw.Draw(bild)
     zeilen, zeilenhoehe, schrift, groesse = [], 0, None, 0
     if headline:
-        headline = re.sub(r"(\d)\s+(%|€|Euro|EUR)", "\\1\u00a0\\2", headline)  # Zahl und Einheit nie trennen
+        headline = re.sub(r"(\d)\s+(%|€|Euro|EUR)", "\\1\u00a0\\2", headline)
         schrift, groesse, zeilen = _passende_zeilen(draw, headline, schrift_name, schrift_datei,
                                                     int(min(breite, hoehe) * 0.095), int(breite * 0.78))
         zeilenhoehe = int(groesse * 1.15)
@@ -264,7 +217,7 @@ def _headline_mittig(bild, headline, primaer, sekundaer, schrift_name, schrift_d
         draw = ImageDraw.Draw(bild)
         for (x, yz), zeile in zeilen_pos:
             draw.text((x, yz), zeile, font=schrift, fill=textfarbe)
-    if knopf:  # CTA-Knopf: Primärfarbe, Text in der Sekundärfarbe (bei zu wenig Kontrast Weiß/Dunkel)
+    if knopf:
         k_schrift, tb, k_b, k_h, pad_x, pad_y = knopf
         x0, y0 = int((breite - k_b) / 2), y + abstand
         draw = ImageDraw.Draw(bild)
@@ -275,8 +228,6 @@ def _headline_mittig(bild, headline, primaer, sekundaer, schrift_name, schrift_d
 
 
 def _logo_einfuegen(bild, logo_pfad, logo_stil, rand):
-    """Logo oben rechts. logo_stil: "kachel" = mit weißem Hintergrund, "frei" = ohne Hintergrund, "aus" = kein
-    Logo. SVG kann Pillow nicht lesen – wird übersprungen."""
     if logo_stil == "aus" or not logo_pfad or not os.path.exists(logo_pfad) or logo_pfad.lower().endswith(".svg"):
         return
     breite, hoehe = bild.size
@@ -295,16 +246,12 @@ def _logo_einfuegen(bild, logo_pfad, logo_stil, rand):
         pass
 
 
-# --- Kennzeichnung KI-generierter Bilder ------------------------------
-# Transparenzpflicht nach Art. 50 Abs. 4 KI-Verordnung (EU) 2024/1689 für realistisch wirkende KI-Bilder:
-# sichtbarer Hinweis direkt im Bild, damit er auch beim Teilen erhalten bleibt. Dezent unten rechts;
-# bei Storys etwas höher als im Feed (8 % der Bildhöhe über dem unteren Rand).
 KI_KENNZEICHNUNG = "KI-generiert"
 
 
 def _ki_kennzeichnung(bild, schrift_name, schrift_datei, story=False):
     breite, hoehe = bild.size
-    groesse = max(18, int(min(breite, hoehe) * 0.028))  # gut lesbar, aber zurückhaltend
+    groesse = max(18, int(min(breite, hoehe) * 0.028))
     schrift = finde_schrift(schrift_name, groesse, fett=False, schrift_datei=schrift_datei)
     tb = ImageDraw.Draw(bild).textbbox((0, 0), KI_KENNZEICHNUNG, font=schrift)
     pad_x, pad_y = int(groesse * 0.6), int(groesse * 0.35)
@@ -324,16 +271,12 @@ def erstelle_werbebild(bild_bytes: bytes, headline: str = "", plattform_format: 
                        logo_pfad: str = "", schrift_datei: str = "", logo_stil: str = "kachel",
                        verhaeltnis: str = "", textflaeche: bool = False, cta: str = "",
                        ki_bild: bool = False, flaeche_deckkraft: int = 100) -> bytes:
-    """Gibt das fertige Werbebild als JPEG-Bytes zurück: Bild auf das Zielformat zugeschnitten, Headline mittig
-    in der Primärfarbe (mit textflaeche=True auf einem Feld in der Primärfarbe), Logo oben rechts.
-    cta wird nur bei Storys gezeichnet (Knopf unter der Headline); Feed und Karussell tragen den CTA in der Caption.
-    ki_bild=True (KI-generiertes Bild): immer dezenter Hinweis „KI-generiert“ unten rechts (Art. 50 Abs. 4 KI-VO)."""
     breite, hoehe = FORMATE.get(plattform_format, FORMATE["ig_feed"])
     if verhaeltnis in VERHAELTNIS_MASSE and not str(plattform_format).endswith("_story"):
         breite, hoehe = VERHAELTNIS_MASSE[verhaeltnis]
     basis = ImageOps.exif_transpose(Image.open(io.BytesIO(bild_bytes))).convert("RGB")
-    bild = ImageOps.fit(basis, (breite, hoehe), method=Image.LANCZOS, centering=(0.5, 0.5))  # mittig, wie Instagram
-    if ci_farbe == "neutral":  # ohne CI (Variante B): Schwarz oder Weiß, je nachdem, was sich vom Bildmittelteil abhebt
+    bild = ImageOps.fit(basis, (breite, hoehe), method=Image.LANCZOS, centering=(0.5, 0.5))
+    if ci_farbe == "neutral":
         ausschnitt = bild.crop((breite // 4, hoehe // 3, breite * 3 // 4, hoehe * 2 // 3))
         mitte = ausschnitt.resize((1, 1), Image.BOX).getpixel((0, 0))
         primaer = max([(255, 255, 255), (26, 24, 22)], key=lambda c: kontrast(c, mitte))
@@ -346,7 +289,7 @@ def erstelle_werbebild(bild_bytes: bytes, headline: str = "", plattform_format: 
                             textflaeche, cta, flaeche_deckkraft)
     _logo_einfuegen(bild, logo_pfad, logo_stil, int(min(breite, hoehe) * 0.07))
     if ki_bild:
-        bild = _ki_kennzeichnung(bild, "", "", str(plattform_format).endswith("_story"))  # neutrale Schrift
+        bild = _ki_kennzeichnung(bild, "", "", str(plattform_format).endswith("_story"))
 
     out = io.BytesIO()
     bild.save(out, format="JPEG", quality=90)

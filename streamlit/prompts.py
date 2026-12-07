@@ -3,8 +3,6 @@ import json
 import re
 
 
-# --- PROFILFAKTEN (Hilfsfunktionen, für alle Prompts einheitlich aufbereitet) ----------------
-
 WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 
 
@@ -17,7 +15,6 @@ def oeffnungszeiten(profile: dict) -> dict:
 
 
 def oeffnungszeiten_text(profile: dict) -> str:
-    """'Mo 06:00–18:00; …' – nur Tage mit Angabe."""
     return "; ".join(f"{t} {z}" for t, z in oeffnungszeiten(profile).items() if z)
 
 
@@ -27,7 +24,6 @@ def anschrift_text(profile: dict) -> str:
 
 
 def profil_fakten(profile: dict) -> dict:
-    """Überprüfbare Fakten aus dem Profil, getrennt beschriftet (leere Angaben entfallen)."""
     fakten = {
         "Anschrift": anschrift_text(profile),
         "Öffnungszeiten": oeffnungszeiten_text(profile),
@@ -45,15 +41,8 @@ def _heute() -> str:
     return datetime.date.today().isoformat()
 
 
-# Persona für die Dialog-Prompts. Quelle: White et al., 2023 – Persona Pattern
 ROLLE_KMU = "Nimm die Rolle eines Marketingmanagers für die Plattformen Instagram und Facebook ein."
 
-
-# --- 0. VORBEREITUNG: WEBSITE-TONALITÄT (einmalig im Profil, fließt in 2 ein) ----------------
-# Ablauf: app.website_text_abrufen liefert den Seitentext → WEBSITE_TONALITAET_SYSTEM → Profilfeld
-# „website_tonalitaet“ → in 2 als TONALITÄT_LAUT_WEBSITE an den Gesamtprompt übergeben.
-# Die Website wird nur genutzt, um die Tonalität der Unternehmenstexte grob auszulesen. Fakten (Öffnungszeiten,
-# Anschrift, Preise …) kommen ausschließlich aus dem Profil.
 
 WEBSITE_TONALITAET_SYSTEM = (
     "Du analysierst den bereitgestellten Text einer Unternehmenswebsite AUSSCHLIESSLICH sprachlich: Wie formuliert "
@@ -72,18 +61,8 @@ WEBSITE_TONALITAET_SYSTEM = (
 )
 
 
-# --- 1. DIALOG ------------------------------------------------------------------------------
-# Ablauf (Reihenfolge legt app.naechster_schritt fest; Vorgehen nach Eiring, 2026):
-# Beitrag oder nur Ideen → THEMA → WIRKUNG (Ziel wird abgeleitet) → Art des Beitrags → Format (Inhalt: Bild + Caption,
-# Story nur Bild)
-# → Personen im Bild → KLÄRUNG → Zusammenfassung. Die Zielgruppe stammt aus der Registrierung.
-
-# Zieloptionen = psychographische Ziele nach Meffert et al. (2019)
 ZIEL_OPTIONEN = ["Bekanntheit", "Produktwissen", "Einstellung", "Kauf- und Wiederkaufabsicht"]
 
-# Wirkungsziele der Marketingkommunikation nach Bruhn (2014). Jede Ebene bestimmt die passenden
-# psychographischen Ziele nach Meffert et al. (2019): Bekanntheit + Produktwissen → kognitiv,
-# Einstellung → affektiv, Kauf- und Wiederkaufabsicht → konativ. Angezeigt werden label/text mit Alltagsbeispielen.
 WIRKUNGSEBENEN = {
     "kognitiv": {"label": "Informieren", "label_sie": "Informieren",
                  "text": "z. B. ein neues Produkt vorstellen oder erklären, wie etwas funktioniert",
@@ -104,13 +83,10 @@ WIRKUNGSEBENEN = {
 
 
 def ziel_zur_wirkung(ebene: str) -> str:
-    """Kommunikationsziel nach Meffert et al. (2019) zur gewählten Wirkungsebene (keine eigene Dialogfrage).
-    Bei kognitiv gehen beide Ziele an die KI, die je Beitrag den passenden Schwerpunkt wählt."""
     return " und ".join((WIRKUNGSEBENEN.get(ebene) or {}).get("ziele", []))
 
 
 def wirkungsebene_zu_ziel(ziel: str) -> str:
-    """Leitet die Wirkungsebene aus einem Meffert-Ziel ab (z. B. bei freier Antwort im Chat)."""
     return next((k for k, v in WIRKUNGSEBENEN.items() if ziel in v["ziele"] or ziel == " und ".join(v["ziele"])), "")
 
 
@@ -120,7 +96,6 @@ def wirkungsebene_zeile(p: dict) -> str:
 
 
 def _dialog_kontext(profile: dict, ctx: dict, schritt: str = "") -> str:
-    """User-Kontext der Dialog-Prompts, ggf. mit AKTUELLER_SCHRITT."""
     daten = {
         "HEUTE": _heute(),
         "UNTERNEHMEN": {
@@ -141,8 +116,6 @@ def _dialog_kontext(profile: dict, ctx: dict, schritt: str = "") -> str:
     return json.dumps(daten, ensure_ascii=False)
 
 
-# 1.1 Frage „thema“
-# Quellen: White et al., 2023 (Persona; Flipped Interaction); Eiring, 2026 (Themen-/Contentplanung)
 DIALOG_THEMA_SYSTEM = (
     ROLLE_KMU + " Unterstütze die Planung organischer Instagram- und Facebook-Inhalte.\n\n"
     "Führe einen schrittweisen Dialog. Nutze die vorliegenden Unternehmensinformationen, die bisherige "
@@ -163,18 +136,12 @@ DIALOG_THEMA_SYSTEM = (
 _DIALOG_SYSTEM = {"thema": DIALOG_THEMA_SYSTEM}
 
 
-# 1.2b Inhaltlicher Contenttyp
-# Quellen: Shahbaznezhad et al., 2021 (rational/informativ, interaktional, transaktional);
-# Abgrenzung zum Kommunikationsziel: Bruhn, 2014; Meffert et al., 2019. Das Unternehmen wählt den Typ selbst.
 INHALTLICHE_CONTENTTYPEN = {
     "informativ": "Informativ",
     "interaktional": "Interaktional",
     "transaktional": "Transaktional",
 }
 
-# 1.2c Klärung offener Punkte vor der Zusammenfassung
-# Quelle: White et al., 2023 – Flipped Interaction Pattern („solange gezielte Fragen stellen, bis das Ergebnis
-# klar ist“); höchstens drei Rückfragen
 KLAERUNG_SYSTEM = (
     ROLLE_KMU + "\n\n"
     "AKTUELLER SCHRITT: Klärung. Alle Pflichtangaben des Dialogs liegen vor (BISHERIGE_ANGABEN). Stelle so lange "
@@ -195,25 +162,20 @@ KLAERUNG_MAX_FRAGEN = 3
 
 
 def klaerung_prompts(profile: dict, ctx: dict) -> dict:
-    """Prompts für den Klärungsschritt. Antwort als JSON {"klar": bool, "frage": str, "vorschlaege": [str]}."""
     return {"system": KLAERUNG_SYSTEM, "user": _dialog_kontext(profile, ctx, "klaerung")}
 
 
 def klaerungen_text(p: dict) -> str:
-    """Rückfragen und Antworten aus dem Klärungsschritt als Zeile für den Gesamtprompt."""
     return " | ".join(f"{k.get('frage', '')} → {k.get('antwort', '')}" for k in (p.get("klaerungen") or [])) or "keine"
 
 
 def contenttyp_zeile(p: dict) -> str:
-    """{INHALTLICHER_CONTENTTYP} für den Gesamtprompt."""
     typ = p.get("inhaltlicher_contenttyp")
     if typ in INHALTLICHE_CONTENTTYPEN:
         return f"{typ} ({INHALTLICHE_CONTENTTYPEN[typ]})"
     return "nicht festgelegt"
 
 
-# Ideen statt Rückfrage: Ist die Person unsicher oder bittet um Vorschläge,
-# stellt die KI selbst konkrete Ideen vor, statt erneut nach dem Thema zu fragen.
 IDEEN_MODUS_ZUSATZ = (
     "\n\nWICHTIG – IDEEN ERBETEN: Die Person weiß das Thema noch nicht oder hat um Vorschläge gebeten. Frage "
     "NICHT erneut nach dem Thema. Formuliere „frage“ stattdessen so: ein kurzer Einleitungssatz, dann die drei Ideen "
@@ -224,20 +186,15 @@ IDEEN_MODUS_ZUSATZ = (
 
 
 def dialog_frage_prompts(schritt: str, profile: dict, ctx: dict, ausschliessen=(), ideen_modus: bool = False) -> dict:
-    """Prompts für die Frage eines Dialogschritts. Antwort als JSON
-    {"frage": str, "vorschlaege": [str], "empfehlung": str|null, "begruendung": str}."""
     system = _DIALOG_SYSTEM[schritt]
     if ideen_modus:
         system += IDEEN_MODUS_ZUSATZ
     if ausschliessen:
-        # Technische Ergänzung (Knopf „Andere Ideen“): bereits gezeigte Ideen nicht wiederholen
         system += ("\n\nDiese Ideen wurden schon vorgeschlagen und dürfen NICHT erneut kommen: "
                    + "; ".join(ausschliessen) + ".")
     return {"system": system, "user": _dialog_kontext(profile, ctx)}
 
 
-# 1.3 Auswertung freier Antworten
-# Quelle: White et al., 2023 (Flipped Interaction) für die Rückmeldung
 DIALOG_AUSWERTUNG_SYSTEM = (
     "Du extrahierst Angaben aus der freien Antwort im geführten Content-Engine-Dialog. Unterscheide ausdrücklich "
     "geäußerte Angaben von Vorschlägen und Vermutungen.\n\n"
@@ -272,22 +229,15 @@ DIALOG_AUSWERTUNG_SYSTEM = (
 
 
 def dialog_auswertung_prompts(schritt: str, antwort: str, profile: dict, ctx: dict) -> dict:
-    """Prompts zur Auswertung einer FREIEN Antwort. Antwort als JSON
-    {"thema", "angebot", "kommunikationsziel", "ideen_gewuenscht", "rueckmeldung"}."""
     user = _dialog_kontext(profile, ctx, schritt) + "\n\nANTWORT:\n" + antwort
     return {"system": DIALOG_AUSWERTUNG_SYSTEM, "user": user}
 
 
-# --- 2. POST_GENERIERUNG (Gesamtprompt) -------------------------------------------------
-
-
-# Modell-Einstellungen für die Beitragserstellung (ein Aufruf nach der letzten Dialogfrage, app.erzeuge_beitraege)
-MODELL = "gpt-6-luna"  # wie app.OPENAI_MODEL
+MODELL = "gpt-6-luna"
 GESAMT_TEMPERATUR = 0.8
 ANZAHL_BEITRAEGE = 3
 
 def _unternehmensprofil_block(p: dict) -> str:
-    """{UNTERNEHMENSPROFIL}: alle Profilangaben aus der Datenbank, je Angabe eine Zeile."""
     zeilen = [("Name", p.get("unternehmensname")), ("Branche", p.get("branche")),
               ("Positionierung", p.get("positionierung")), ("Social-Media-Strategie (Ziele)", p.get("strategie")),
               ("Tone of Voice", p.get("tone_of_voice"))]
@@ -297,8 +247,6 @@ def _unternehmensprofil_block(p: dict) -> str:
 
 
 def profilvorgaben_text(p: dict) -> str:
-    """{VERBINDLICHE_PROFILVORGABEN}: Unternehmensname, Ansprache und CI-Vorgaben aus dem Profil – müssen IMMER
-    genau so verwendet werden."""
     name = (p.get("unternehmensname") or "").strip()
     sie = p.get("anrede") != "Du"
     teile = []
@@ -321,24 +269,6 @@ def _plattform_format_text(p: dict) -> str:
     v = p.get("plattform_vorgaben") or {}
     return f"{p.get('plattform_format') or 'ig_feed'} ({v.get('plattform', 'Instagram')} {v.get('art', 'Feed')})"
 
-# a.) Rahmenmodell
-# Gesamtprompt der Beitragsgenerierung: alle Anweisungen in EINEM Prompt, ausgelöst nach der letzten Dialogfrage.
-# Drei Abschnitte: 1 Rahmenmodell · 2 Werbebotschaft · 3 Bildgestaltung. Das Bildmodell ist ein eigener Aufruf und
-# bekommt die hier erzeugte Bildidee über bild_prompt(). Danach folgen Selbstprüfung (FEEDBACK/UEBERARBEITEN),
-# Kürzen, Profilvorgaben (Name, Anrede, Emojis) und vor der Freigabe der Faktencheck.
-# Quellen je Regel (nur Kommentar, nicht an das Modell):
-#   Rolle: White et al., 2023 – Persona Pattern
-#   ABSCHNITT 1 RAHMENMODELL: R1 Zielbild: Bruhn, 2014; Meffert et al., 2019 · R2 Contenttyp: Shahbaznezhad et al.,
-#   2021 · R3 Plattform inhaltlich: Eiring, 2026 · R4 Format: Meta
-#   ABSCHNITT 2 WERBEBOTSCHAFT: W1 Unteraspekte: Lasswell; Shahbaznezhad et al., 2021 · W2 Lasswell, 1948/1960;
-#   W3 Vier-Seiten-Modell, W4 Verständlichkeit: Schulz von Thun, 1981/2013 · W5 AIDA: Esch, 2018 ·
-#   W9 Caption ergänzt das Bild: Adam, 2026 · W10 Caption-Länge: Meta · W11 Anrede/Stil/Appell: Schulz von Thun; AIDA ·
-#   W12 Text im Bild, W14 Overlay-Modus: Dang et al., 2026 · W13 Headline/Caption als Einheit: AIDA; Lasswell ·
-#   W15 Authentizität: Lee et al., 2024 · W17 Markenpersönlichkeit: Lee et al., 2018 · „Schritt für Schritt“:
-#   angelehnt an Wei et al. (2022)
-#   ABSCHNITT 3 BILDGESTALTUNG: B1 AIDA (Attention), Lasswell, Schulz von Thun · B2 Plattform: Eiring, 2026 ·
-#   B3 Kanuri et al., 2024 · B4 Kostyk & Huhmann, 2021 · B5 CI-Farben: Interviews (K013, K023) · B7 Lee et al., 2024 ·
-#   B8 kein Text im KI-Bild: Dang et al., 2026 · B9 Lee et al., 2018 · B10 Hoffmann & Akbar, 2023
 GESAMT_SYSTEM = """ROLLE
 Agiere als Plattformspezialist für Instagram und Facebook. Berücksichtige die Spezifikationen der jeweiligen Plattform und die Zielgruppe des Unternehmens. Erstelle für das konkret übergebene KMU drei organische Social-Media-Beiträge zu einem Thema – jeweils mit Werbebotschaft (Headline, Caption, Hashtags, CTA) und Bildidee. Passe Aussagen und Tonalität an das Unternehmen an.
 
@@ -432,16 +362,13 @@ CONTENT_TYPE_LABEL = {"idee": "idee (Ideenskizze)", "bild": "bild (nur Bild)", "
 
 
 def overlay_position(plattform_format: str) -> str:
-    """Wo die App (werbebild.py) einen Bildtext technisch platziert."""
-    return "Bildmitte"  # alle Formate zentral (Dang et al., 2026)
+    return "Bildmitte"
 
 
 def _format_konfiguration(p: dict) -> str:
-    """{FORMAT_KONFIGURATION_ORGANISCH} – die in der App konfigurierten Plattformwerte."""
     v = p.get("plattform_vorgaben") or {}
     teile = [f"Seitenverhältnis {v.get('verhaeltnis') or '4:5'}"]
     if str(p.get("plattform_format") or "").endswith("_story"):
-        # Storys werden ohne Caption veröffentlicht
         teile.append("Story OHNE Caption: post_text als leeren String \"\" und hashtags als leere Liste [] liefern; "
                      "die Botschaft tragen Headline, CTA und Bild")
         if v.get("ueberschrift_max"):
@@ -470,14 +397,11 @@ def _format_konfiguration(p: dict) -> str:
 
 
 def _personen_parameter(p: dict) -> str:
-    """Auswahl „Mit/Ohne Personen“ aus dem Dialog. „Mit Personen“ heißt: jedes Bild zeigt mindestens eine Person."""
     wert = p.get("personen_im_bild")
     return ("ja – mindestens eine Person deutlich sichtbar zeigen" if wert is True else
             "nein – keine Personen zeigen" if wert is False else "nicht festgelegt")
 
 
-# Absicherung: Liefert die Beitragsgenerierung keine Karten (das Modell hat den Schlüssel „slides“
-# ausgelassen), ergänzt die App die Karten mit diesem Prompt direkt.
 KARUSSELL_KARTEN_SYSTEM = (
     ROLLE_KMU + " Teile einen bereits erstellten organischen Social-Media-Beitrag in ein Karussell auf. "
     "Wähle 2 bis höchstens 10 Karten – so viele, wie der Inhalt sinnvoll trägt, nicht mehr als nötig. Die Karten "
@@ -508,7 +432,6 @@ def karussell_karten_prompt(post: dict, p: dict) -> dict:
 
 
 def gesamt_prompts(p: dict) -> dict:
-    """User-Vorlage des Gesamtprompts: ALLE Angaben aus Profil (Datenbank) und Dialog in einem Block."""
     automatisch = p.get("automatische_hashtags") or []
     anrede = "Du-Ansprache" if p.get("anrede") == "Du" else "Sie-Ansprache"
     bisherige = [a for a in (p.get("bisherige_aspekte") or []) if a]
@@ -540,11 +463,9 @@ def gesamt_prompts(p: dict) -> dict:
         f"OVERLAY_MODUS: {p.get('overlay_modus') or 'optional'}\n"
         + (f"STILBEISPIEL (Sprache und Rhythmus übernehmen, Inhalt nicht kopieren): {p['stilbeispiel']}\n"
            if p.get("stilbeispiel") else "")
-        # Website nur als grobe Orientierung für die Tonalität
         + (f"TONALITÄT_LAUT_WEBSITE (grobe Orientierung für Wortwahl und Satzbau; TONE_OF_VOICE und die Ansprache "
            f"oben haben Vorrang; keine Inhalte oder Fakten daraus übernehmen): {p['website_tonalitaet']}\n"
            if p.get("website_tonalitaet") and not str(p["website_tonalitaet"]).startswith("Zu wenig Text") else "")
-        # Technische Ergänzung (Knopf „Neue Vorschläge“): bereits gezeigte Unteraspekte nicht wiederholen
         + ("BEREITS VORGESCHLAGENE UNTERASPEKTE (nicht wiederholen): " + ", ".join(f"„{a}“" for a in bisherige) + "\n"
            if bisherige else "")
         + "\nANTWORT: Nur JSON entsprechend dem Ausgabevertrag im Systemprompt."
@@ -553,15 +474,11 @@ def gesamt_prompts(p: dict) -> dict:
 
 
 def post_generierung(payload: dict) -> dict:
-    """Prompt und Modell-Einstellungen der Beitragserstellung (eingesetzt in app.erzeuge_beitraege)."""
     g = gesamt_prompts(payload)
     return {"prompts": {"system": g["system"], "user": g["user"], "modell": MODELL,
                         "temperatur": GESAMT_TEMPERATUR}}
 
 
-# --- 2b. IDEEN (Inhaltsart „Nur Idee“) -------------------------------------------------------
-# Bei „Nur Idee“ entstehen keine fertigen Beiträge, sondern drei Umsetzungsideen (direkt nach der Formatwahl).
-# Quellen: Contenttypen nach Shahbaznezhad et al., 2021; Ziele nach Bruhn, 2014 / Meffert et al., 2019
 IDEEN_SYSTEM = (
     ROLLE_KMU + " Entwickle Ideen für organische Instagram- und Facebook-Beiträge – KEINE fertigen Beiträge: "
     "keine ausformulierte Caption, keine Hashtags, keine fertigen Bildprompts.\n\n"
@@ -595,11 +512,6 @@ def ideen_prompts(p: dict) -> dict:
     )
     return {"system": IDEEN_SYSTEM, "user": user}
 
-
-# --- 3a. QUALITÄTSSICHERUNG TEXT: SELBSTPRÜFUNG (Feedback) -----------------------------------
-# Kommunikationstheoretische Prüfung zuerst, für Feed, Karussell und Story gleich (alle Textelemente des Formats).
-# Quellen: Lasswell, 1948; Meffert et al., 2019 · Shahbaznezhad et al., 2021 · Schulz von Thun, 2001 · Adam, 2026 ·
-# Kanuri et al., 2024; Kostyk & Huhmann, 2021; Dang et al., 2026 · AIDA
 
 FEEDBACK_SYSTEM = (
     "Du begutachtest kritisch-konstruktiv einen organischen Instagram-/Facebook-Beitragsentwurf für ein KMU. "
@@ -660,10 +572,6 @@ FEEDBACK_SYSTEM = (
 )
 
 
-# --- 3b. QUALITÄTSSICHERUNG TEXT: ÜBERARBEITEN -----------------------------------------------
-# Headline und Folgetext gemeinsam überarbeiten, für Feed, Karussell und Story gleich.
-# Quellen: Lasswell, 1948; Adam, 2026; Schulz von Thun, 2001; AIDA
-
 UEBERARBEITEN_SYSTEM = (
     "Du überarbeitest die Textelemente eines bereits entworfenen organischen Social-Media-Beitrags nach dem "
     "konkreten Feedback. Überarbeite alle übergebenen Textelemente GEMEINSAM als eine Werbebotschaft (Feed: Headline "
@@ -695,8 +603,7 @@ UEBERARBEITEN_SYSTEM = (
 
 def ueberarbeiten_anweisung(entwurf: dict, feedback: dict, maximum=None, ohne_hashtags: bool = False,
                             fakten: str = "", profil: dict = None, headline_max=None) -> str:
-    """3b Überarbeiten – User-Vorlage. entwurf: die Textelemente des Formats (siehe UEBERARBEITEN_SYSTEM)."""
-    def zeile(v):  # Einträge: {"felder": [...], "text": "..."} (ältere Form: reiner Text)
+    def zeile(v):
         if isinstance(v, dict):
             felder = ", ".join(v.get("felder") or [])
             return f"- {'[' + felder + '] ' if felder else ''}{v.get('text', '')}"
@@ -712,9 +619,6 @@ def ueberarbeiten_anweisung(entwurf: dict, feedback: dict, maximum=None, ohne_ha
         + f"\nBESTEHENDER ENTWURF:\n{json.dumps(entwurf, ensure_ascii=False)}"
     )
 
-
-# --- 3c. QUALITÄTSSICHERUNG TEXT: KÜRZEN (nur bei überschrittenem Zeichenlimit) --------------
-# Quellen: Schulz von Thun, 2001; Lasswell, 1948; AIDA
 
 KUERZEN_SYSTEM = (
     "Du kürzt eine Caption ausschließlich dann, wenn ein konkretes, vom Aufrufer übergebenes Zeichenlimit "
@@ -736,7 +640,6 @@ KUERZEN_SYSTEM = (
 
 def kuerzen_anweisung(text: str, art: str, bereich: str, hashtags_max=None, angebot: str = "",
                       headline: str = "") -> str:
-    """3c Kürzen – User-Vorlage. art: was gekürzt wird (z. B. „Überschrift“)."""
     return (
         f"ZEICHENLIMIT: {bereich} Zeichen ({art})"
         + (f", höchstens {hashtags_max} Hashtags" if hashtags_max else "") + "\n"
@@ -750,8 +653,6 @@ def kuerzen_korrektur(laenge: int, bereich: str) -> str:
     return f"Dein Text hat {laenge} Zeichen. Erlaubt sind {bereich}. Bitte korrigieren, nur den Text ausgeben."
 
 
-# --- 3d. QUALITÄTSSICHERUNG TEXT: ANREDE-KORREKTUR (nur bei festgestelltem Verstoß) ----------
-# Wird nur aufgerufen, wenn die regelbasierte Prüfung (hinweise.anrede_verstoss) eine falsche Ansprache findet.
 def anrede_korrektur_system(anrede: str) -> str:
     form = ("die Sie-Form (Sie, Ihnen, Ihr, Ihre …; Verben in der Höflichkeitsform)" if anrede != "Du" else
             "die Du-Form (du, dich, dir, dein …; Verben in der 2. Person Singular)")
@@ -762,10 +663,6 @@ def anrede_korrektur_system(anrede: str) -> str:
         "mit dem umgeschriebenen Text ohne Anführungszeichen."
     )
 
-
-# --- 4. BILDERSTELLUNG (zusammengesetzte Endform; parallel zu 3) -----------------------------
-# Quellen der Gestaltungsprinzipien: 1 Lasswell, 1948; AIDA (Bild = Attention); Schulz von Thun (Selbstoffenbarung);
-#   Meffert et al., 2019 · 2 Kanuri et al., 2024 · 3 Kostyk & Huhmann, 2021 · 4 Dang et al., 2026 · 5 Lee et al., 2024
 
 BILD_GESTALTUNGSPRINZIPIEN = (
     "GESTALTUNGSPRINZIPIEN:\n"
@@ -813,9 +710,6 @@ _TEXT_HINWEIS = re.compile(r"overlay|headline|überschrift|schriftzug|beschriftu
 
 
 def bildidee_ohne_text(idee: str) -> str:
-    """Entfernt aus der Bildidee der Beitragsgenerierung alle Sätze, die Text im Bild beschreiben, sowie zitierte
-    Wortlaute. Sonst zeichnet das Bildmodell die Headline selbst ins Bild und die App setzt sie ein zweites Mal
-    darüber."""
     idee = re.sub(r"[„\"“»«'‚‘][^„\"“”»«'‚‘’]{1,120}[“”\"«»'‘’]", "", idee or "")
     saetze = re.split(r"(?<=[.!?;])\s+", idee)
     return " ".join(s for s in saetze if s.strip() and not _TEXT_HINWEIS.search(s)).strip()
@@ -823,21 +717,17 @@ def bildidee_ohne_text(idee: str) -> str:
 
 def bild_prompt(profile: dict, context: dict, post: dict, aenderungswunsch: str = "",
                 overlay_modus: str = "optional") -> str:
-    """Bild-Prompt – zusammengesetzte Endform. Die Bildidee stammt aus 'bild_prompt' der Beitragsgenerierung;
-    fehlt sie, wird sie aus Profil und Kontext beschrieben."""
     idee = bildidee_ohne_text((post.get("bild_prompt") or "").strip())
     if not idee:
         idee = (f"Motiv zum Thema „{context.get('thema', '')}“, Unteraspekt „{post.get('aspekt', '')}“, "
                 f"für {profile.get('unternehmensname') or 'ein kleines Unternehmen'}"
                 + (f" ({profile['branche']})" if profile.get("branche") else "") + ".")
     if post.get("serie"):
-        # Karussell: Bildserie – gleicher Stil wie Karte 1, aber eigenes Motiv
         idee += ("\nKARUSSELL-SERIE: " + post["serie"].get("position", "") + ". Dieses Bild gehört zu einer Serie "
                  "und muss im gleichen Bildstil, mit gleicher Farbwelt und gleichem Licht wie die übrigen Karten "
                  "entstehen, zeigt aber ein EIGENES Motiv. Stil-Referenz (Karte 1): "
                  + bildidee_ohne_text(post["serie"].get("referenz", "")))
     if (aenderungswunsch or "").strip():
-        # Änderungswunsch aus „Beitrag überarbeiten“ hat Vorrang
         idee += f"\nÄNDERUNGSWUNSCH DER NUTZENDEN (vorrangig umsetzen): {aenderungswunsch.strip()}"
     plattform = str(context.get("plattform_format") or "ig_feed")
     vorgaben = context.get("plattform_vorgaben") or {}
@@ -852,7 +742,6 @@ def bild_prompt(profile: dict, context: dict, post: dict, aenderungswunsch: str 
         ci.append("Logo vorhanden (wird separat montiert)")
     unternehmen = " | ".join(x for x in (profile.get("unternehmensname"), profile.get("branche"),
                                          profile.get("positionierung")) if x) or "unbekannt"
-    # Kein Wort „Headline/Overlay-Text“ an das Bildmodell – sonst zeichnet es selbst Text
     overlay = ("keine Freifläche nötig" if overlay_modus == "kein_text" else
                f"ruhiger, natürlicher Bereich in der {overlay_position(plattform)} (die App setzt dort später "
                "selbst Text; im Bild selbst KEINEN Text und KEINE Fläche dafür zeichnen)")
@@ -872,8 +761,6 @@ def bild_prompt(profile: dict, context: dict, post: dict, aenderungswunsch: str 
         + BILD_GESTALTUNGSPRINZIPIEN
     )
 
-
-# --- 5. FAKTENCHECK – vor der Freigabe, nur gegen das Profil ---------------------------------
 
 FAKTENCHECK_SYSTEM = (
     "Du prüfst einen organischen Social-Media-Beitrag auf KONKRETE sachliche Widersprüche gegenüber übergebenen "
@@ -896,17 +783,10 @@ FAKTENCHECK_SYSTEM = (
 )
 
 
-# --- B. VERGLEICHSVARIANTE FÜR DEN A/B-TEST -----------------------------------------------------
-# Variante B = „nackter“ Prompt OHNE Prompt-Architektur: kein Unternehmensprofil (kein Name, keine Zielgruppe,
-# Tonalität, CI oder Fakten), keine Theorien, keine Gestaltungsregeln, keine Selbstprüfung. B bekommt dieselben
-# Dialogangaben wie A (Thema, Wirkung, Art des Beitrags, Plattform/Format, Angebot, Rückfragen, Personen) als schlichte
-# Stichpunkte. Gleich in A und B (technische Konstanten): Modelle, Bildqualität, JSON-Antwortformat, Bildformat,
-# „kein Text im Bild“ (die App setzt die Headline selbst) und die Kennzeichnung „KI-generiert“.
 BASIS_TEMPERATUR = 0.8
 
 
 def basis_angaben(p: dict) -> str:
-    """Die Dialogangaben als Stichpunkte – ohne Definitionen, Regeln oder Unternehmensdaten."""
     v = p.get("plattform_vorgaben") or {}
     personen = p.get("personen_im_bild")
     zeilen = [
