@@ -4,7 +4,7 @@ KI-gestützte Content-Engine für organische Instagram- und Facebook-Beiträge v
 
 ## Lokal starten
 
-Im Ordner `06_streamlit`:
+Im Ordner `streamlit`:
 
 ```bash
 python3 -m venv .venv
