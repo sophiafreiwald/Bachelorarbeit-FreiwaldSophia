@@ -7,10 +7,6 @@ import shutil
 import sqlite3
 from contextlib import contextmanager
 
-# Speicherort der Daten (Datenbank + uploads):
-#   - lokal: neben db.py
-#   - auf Railway mit Volume: im Volume (RAILWAY_VOLUME_MOUNT_PATH setzt Railway automatisch) oder in einem
-#     frei gewählten Ordner (DATEN_VERZEICHNIS). Dort bleiben die Daten bei Neustarts und neuen Commits erhalten.
 APP_VERZEICHNIS = os.path.dirname(os.path.abspath(__file__))
 DATEN_VERZEICHNIS = os.path.abspath(os.environ.get("DATEN_VERZEICHNIS") or os.environ.get("RAILWAY_VOLUME_MOUNT_PATH")
                                     or APP_VERZEICHNIS)
@@ -19,10 +15,6 @@ DB_PATH = os.environ.get("CONTENT_ENGINE_DB", os.path.join(DATEN_VERZEICHNIS, "c
 
 
 def _startdaten_kopieren():
-    """Liegen die Daten außerhalb des App-Ordners (Volume), wird beim allerersten Start die Datenbank aus dem
-    Repository als Startstand übernommen. Danach wird sie NIE überschrieben – neue Commits ändern die Daten
-    also nicht. Dateien aus uploads/ (Logos, Schriften, Bilder der Testprofile) werden nur ergänzt, wenn sie
-    im Volume noch fehlen."""
     if DATEN_VERZEICHNIS == APP_VERZEICHNIS:
         return
     os.makedirs(DATEN_VERZEICHNIS, exist_ok=True)
@@ -43,9 +35,6 @@ _startdaten_kopieren()
 
 
 def portabler_pfad(pfad: str) -> str:
-    """Gespeicherte absolute Dateipfade (z. B. vom eigenen Mac: …/streamlit/uploads/logos/4.png) auf den
-    uploads-Ordner dieser Installation abbilden, damit Logos, Schriften und Bilder auch online gefunden
-    werden. Existiert die Datei, bleibt der Pfad unverändert."""
     if not pfad or os.path.exists(pfad) or pfad.startswith(("http://", "https://")):
         return pfad
     teile = pfad.replace("\\", "/").split("/uploads/", 1)
@@ -58,7 +47,6 @@ def portabler_pfad(pfad: str) -> str:
 
 
 def daten_export_zip() -> bytes:
-    """ZIP mit einer konsistenten Kopie der Datenbank und dem uploads-Ordner (für die Auswertung)."""
     import io
     import tempfile
     import zipfile
@@ -133,16 +121,15 @@ def init_db():
         spalten = {row["name"] for row in conn.execute("PRAGMA table_info(scheduled_posts)")}
         if "plattform_format" not in spalten:
             conn.execute("ALTER TABLE scheduled_posts ADD COLUMN plattform_format TEXT DEFAULT ''")
-        if "video_url" in spalten:  # nicht mehr genutzt (Animationen entfernt)
+        if "video_url" in spalten:
             conn.execute("ALTER TABLE scheduled_posts DROP COLUMN video_url")
-        if "slide_urls" not in spalten:  # Karussell: Pfade aller Kartenbilder als JSON-Liste (image_url = Karte 1)
+        if "slide_urls" not in spalten:
             conn.execute("ALTER TABLE scheduled_posts ADD COLUMN slide_urls TEXT DEFAULT ''")
-        if "seitenverhaeltnis" not in spalten:  # Feed/Karussell: 4:5 oder 1:1
+        if "seitenverhaeltnis" not in spalten:
             conn.execute("ALTER TABLE scheduled_posts ADD COLUMN seitenverhaeltnis TEXT DEFAULT ''")
         _ordnerpfade_aktualisieren(conn)
 
 
-# Ordner umbenannt (06_streamlit -> streamlit, 03_pictures -> pictures): gespeicherte Bildpfade und -links anpassen.
 _ORDNER_UMBENANNT = (("/main/03_pictures/", "/main/pictures/"), ("/06_streamlit/", "/streamlit/"))
 
 
@@ -154,8 +141,6 @@ def _ordnerpfade_aktualisieren(conn):
                          (alt, neu, f"%{alt}%"))
 
 
-# Spalten, die nach dem ersten Release von profiles hinzugekommen sind.
-# ALTER TABLE ADD COLUMN, damit bestehende .db-Dateien nicht neu angelegt werden müssen.
 _NEUE_PROFIL_SPALTEN = {
     "zielgruppe": "TEXT DEFAULT ''",
     "anrede": "TEXT DEFAULT 'Sie'",
@@ -163,45 +148,33 @@ _NEUE_PROFIL_SPALTEN = {
     "ci_besonderheiten": "TEXT DEFAULT ''",
     "onboarding_done": "INTEGER DEFAULT 0",
     "ci_schrift_datei": "TEXT DEFAULT ''",
-    # Unternehmenswissen (Stil); „produkte“ und „fakten“ entfallen, siehe _ENTFERNTE_PROFIL_SPALTEN
     "stilbeispiel": "TEXT DEFAULT ''",
-    # für den Hinweis „Sind die Angaben noch aktuell?“
     "profil_aktualisiert": "TEXT DEFAULT ''",
-    # Website: URL und Abrufzeitpunkt
     "website": "TEXT DEFAULT ''",
     "website_abgerufen": "TEXT DEFAULT ''",
-    # aus der Website grob ausgelesene Tonalität
     "website_tonalitaet": "TEXT DEFAULT ''",
-    # Getrennte Profilangaben (statt eines Sammelfelds „Strategie / Positionierung“ bzw. „Fakten“)
-    "positionierung": "TEXT DEFAULT ''",   # Abgrenzung zur Konkurrenz; "strategie" = Ziele
+    "positionierung": "TEXT DEFAULT ''",
     "strasse": "TEXT DEFAULT ''",
     "plz": "TEXT DEFAULT ''",
-    "ort": "TEXT DEFAULT ''",              # ersetzt das frühere Feld „standort“
+    "ort": "TEXT DEFAULT ''",
     "telefon": "TEXT DEFAULT ''",
     "kontakt_email": "TEXT DEFAULT ''",
-    "oeffnungszeiten": "TEXT DEFAULT ''",  # JSON: {"Mo": "06:00–18:00", …, "So": "geschlossen"}
+    "oeffnungszeiten": "TEXT DEFAULT ''",
 }
 
 
-# Spalten, die nicht mehr abgefragt werden: „Produkte & Leistungen“ steckt jetzt in der Positionierung
-# („Was bietet ihr an?“), „Weitere Fakten“ entfällt. Sie werden aus bestehenden .db-Dateien entfernt.
-# Ebenfalls entfernt: „standort“ (doppelt zu „ort“), die Konto-IDs für Instagram/Facebook (keine echte Anbindung
-# im Prototyp) und das ungenutzte Altfeld „website_fakten“.
 _ENTFERNTE_PROFIL_SPALTEN = ("produkte", "fakten", "standort", "instagram_account_id", "facebook_page_id",
                              "website_fakten")
 
 
 def _produkte_in_positionierung(conn):
-    """Einmalig vor dem Entfernen der Spalte „produkte“: bisherige Angaben nicht verlieren.
-    Produkte/Leistungen → „Angebot“, alter Freitext der Positionierung (Abgrenzung zur Konkurrenz)
-    → „Besonderheit“ – im Format „Etikett: Wert; …“ der Leitfragen."""
     def bereinigt(text):
         return " ".join((text or "").replace(";", ",").split())
 
     for row in conn.execute("SELECT user_id, produkte, positionierung FROM profiles").fetchall():
         produkte, positionierung = bereinigt(row["produkte"]), (row["positionierung"] or "").strip()
         if not produkte or positionierung.startswith("Angebot:"):
-            continue  # nichts zu übernehmen bzw. schon im neuen Format
+            continue
         teile = [f"Angebot: {produkte}"]
         if positionierung:
             teile.append(f"Besonderheit: {bereinigt(positionierung)}")
@@ -209,8 +182,6 @@ def _produkte_in_positionierung(conn):
 
 
 def _fakten_in_ci_besonderheiten(conn):
-    """Einmalig vor dem Entfernen der Spalte „fakten“: bisherige „Weitere Fakten“ an die
-    „Sonstigen CI-Besonderheiten“ anhängen, damit nichts verloren geht."""
     for row in conn.execute("SELECT user_id, fakten, ci_besonderheiten FROM profiles").fetchall():
         fakten = (row["fakten"] or "").strip()
         if not fakten:
@@ -220,9 +191,6 @@ def _fakten_in_ci_besonderheiten(conn):
         conn.execute("UPDATE profiles SET ci_besonderheiten = ? WHERE user_id = ?", (neu, row["user_id"]))
 
 
-# Zielgruppe: Altersgruppen, abgeleitet aus den Generationen der Arbeit (Alter im Jahr 2026):
-# Generation Z (1995–2012) = 14–31, Millennials (1980–1994) = 32–46, Generation X (1965–1979) = 47–61,
-# Baby Boomer (1946–1964) = 62–80. Gespeichert, angezeigt und an die KI übergeben wird überall dieselbe Angabe.
 ALTERSGRUPPEN = ["14–31 Jahre", "32–46 Jahre", "47–61 Jahre", "62–80 Jahre", "Keine bestimmte Altersgruppe"]
 
 
@@ -235,14 +203,12 @@ def _migrate_profiles_schema(conn):
         _produkte_in_positionierung(conn)
     if "fakten" in vorhandene_spalten:
         _fakten_in_ci_besonderheiten(conn)
-    if "standort" in vorhandene_spalten:  # Ort aus dem alten Feld übernehmen, falls noch leer
+    if "standort" in vorhandene_spalten:
         conn.execute("UPDATE profiles SET ort = standort WHERE COALESCE(ort, '') = '' AND COALESCE(standort, '') != ''")
     for spalte in _ENTFERNTE_PROFIL_SPALTEN:
         if spalte in vorhandene_spalten:
             conn.execute(f"ALTER TABLE profiles DROP COLUMN {spalte}")
 
-
-# --- Nutzer & Login -----------------------------------------------------
 
 def _hash_password(password: str, salt: str) -> str:
     return hashlib.sha256((salt + password).encode("utf-8")).hexdigest()
@@ -268,7 +234,6 @@ def email_exists(email: str) -> bool:
 
 
 def verify_login(email: str, password: str):
-    """Gibt die user_id zurück, wenn Login korrekt ist, sonst None."""
     with get_conn() as conn:
         row = conn.execute(
             "SELECT id, password_hash, salt FROM users WHERE email = ?", (email.strip().lower(),)
@@ -280,15 +245,13 @@ def verify_login(email: str, password: str):
         return None
 
 
-# --- Unternehmensprofil ---------------------------------------------------
-
 def get_profile(user_id: int) -> dict:
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM profiles WHERE user_id = ?", (user_id,)).fetchone()
         if not row:
             return {}
         profil = dict(row)
-        for feld in ("logo_path", "ci_schrift_datei"):  # Pfade vom eigenen Rechner auch online auflösen
+        for feld in ("logo_path", "ci_schrift_datei"):
             if profil.get(feld):
                 profil[feld] = portabler_pfad(profil[feld])
         return profil
@@ -314,8 +277,6 @@ def save_profile(user_id: int, **fields):
             (*updates.values(), user_id),
         )
 
-
-# --- Kalender / geplante Beiträge ----------------------------------------
 
 def add_scheduled_post(user_id: int, aspekt: str, caption: str, image_url: str,
                         bild_quelle: str, scheduled_date: str, scheduled_time: str,
@@ -351,8 +312,6 @@ def list_scheduled_posts(user_id: int, year: int = None, month: int = None):
 
 
 def mark_post_published(user_id: int, post_id: int) -> bool:
-    """Markiert einen geplanten Beitrag als veröffentlicht und verschiebt ihn im Kalender auf den
-    TATSÄCHLICHEN Veröffentlichungszeitpunkt (sonst stünde er weiter am ursprünglich geplanten Tag)."""
     jetzt = datetime.datetime.now()
     with get_conn() as conn:
         cur = conn.execute(
@@ -364,7 +323,6 @@ def mark_post_published(user_id: int, post_id: int) -> bool:
 
 
 def get_scheduled_post(user_id: int, post_id: int):
-    """Einzelner Beitrag – nur wenn er zu diesem Konto gehört (sonst None)."""
     with get_conn() as conn:
         row = conn.execute(
             "SELECT * FROM scheduled_posts WHERE id = ? AND user_id = ?", (post_id, user_id)
@@ -373,8 +331,6 @@ def get_scheduled_post(user_id: int, post_id: int):
 
 
 def update_scheduled_post(user_id: int, post_id: int, caption: str, scheduled_date: str, scheduled_time: str) -> bool:
-    """Geplanten Beitrag nachträglich ändern (Human-in-the-loop: bis zur Veröffentlichung bearbeitbar).
-    Veröffentlichte Beiträge bleiben unverändert. Gibt True zurück, wenn etwas geändert wurde."""
     with get_conn() as conn:
         cur = conn.execute(
             """UPDATE scheduled_posts SET caption = ?, scheduled_date = ?, scheduled_time = ?

@@ -1,34 +1,21 @@
-"""Automatische Hinweise auf CI-Abweichungen und veraltete Angaben.
-
-Bewusst regelbasiert statt per KI: Die Hinweise erscheinen sofort beim Bearbeiten,
-kosten nichts und sind nachvollziehbar. Grenze (für die Limitationen der Arbeit):
-Erkannt wird nur, was sich als Regel formulieren lässt – inhaltliche Fehler wie
-falsche Öffnungszeiten erkennt dieses Modul nicht.
-"""
-
 import datetime
 import re
 
 HASHTAG = re.compile(r"#\w+")
-# Emoji-Bereiche (Symbole, Piktogramme, Smileys, Dingbats)
 EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿⬀-⯿]")
 DU_FORMEN = re.compile(r"\b(du|dich|dir|dein|deine|deinen|deinem|deiner|euch|euer|eure|euren|eurem)\b", re.IGNORECASE)
-# Du-Imperative ohne Pronomen („Komm vorbei“, „Hol dir“, „Entdecke …“) am Satzanfang oder nach „jetzt“ –
-# häufige CTA-Verben; „Kommen Sie“, „Entdecken Sie“ werden dadurch NICHT erfasst.
 DU_IMPERATIV = re.compile(
     r"(?:^|[.!?:]\s+|\bjetzt\s+)(komm|hol|entdeck|schau|besuch|sicher|lass|probier|gönn|bestell|buch|meld|folg|"
     r"teil|erfahr|sag|schreib|kauf|nutz|erleb|start|frag|ruf|triff|lies|sieh|gib|nimm|vergiss|freu|klick|abonnier)"
     r"e?\b(?!\s+sie\b)", re.IGNORECASE | re.MULTILINE)
-# „Sie/Ihnen/Ihre…“ nicht am Satzanfang (dort könnte es auch „sie“ = 3. Person sein)
 SIE_FORMEN = re.compile(r"(?:^|[^.!?]\s)(Sie|Ihnen|Ihre|Ihren|Ihrem|Ihrer)\b")
 DATUM = re.compile(r"\b(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})?(?!\d)")
 PROFIL_MAX_ALTER_TAGE = 90
 
 
 def pflicht_hashtags(profil: dict) -> list:
-    """Hashtags, die laut „Sonstige CI-Besonderheiten“ in jeden Beitrag gehören."""
     gefunden = HASHTAG.findall((profil or {}).get("ci_besonderheiten") or "")
-    return list(dict.fromkeys(gefunden))  # Reihenfolge behalten, Duplikate entfernen
+    return list(dict.fromkeys(gefunden))
 
 
 def _vergangene_daten(text: str, stichtag: datetime.date) -> list:
@@ -50,11 +37,6 @@ def _vergangene_daten(text: str, stichtag: datetime.date) -> list:
 
 
 def pruefe_beitrag(profil: dict, caption: str = "", headline: str = "", stichtag: datetime.date = None) -> list:
-    """Prüft einen Entwurf gegen CI-Vorgaben, Anrede und Aktualität.
-
-    Gibt eine Liste von dicts zurück: {"text": str, "ergaenzen": "#Hashtag" | None}.
-    "ergaenzen" ist gesetzt, wenn der Hinweis per Klick behoben werden kann.
-    """
     profil = profil or {}
     stichtag = stichtag or datetime.date.today()
     text = f"{headline or ''}\n{caption or ''}"
@@ -82,15 +64,12 @@ def pruefe_beitrag(profil: dict, caption: str = "", headline: str = "", stichtag
 
 
 def anrede_verstoss(text: str, anrede: str) -> bool:
-    """True, wenn der Text die im Profil festgelegte Ansprache verletzt (gleiche Regeln wie pruefe_beitrag)."""
     if anrede == "Du":
         return bool(SIE_FORMEN.search(text or ""))
-    return bool(DU_FORMEN.search(text or "") or DU_IMPERATIV.search(text or ""))  # Standard im Profil ist „Sie“
+    return bool(DU_FORMEN.search(text or "") or DU_IMPERATIV.search(text or ""))
 
 
 def name_korrigieren(text: str, name: str) -> str:
-    """Schreibt den Unternehmensnamen überall exakt wie im Profil (z. B. „blumen weiss“ → „Blumen Weiss“).
-    Hashtags (#BlumenWeiss) bleiben unberührt – sie baut die App selbst nach der Hashtag-Regel."""
     name = (name or "").strip()
     teile = [re.escape(t) for t in re.split(r"[\s\-]+", name) if t]
     if not text or not teile:
@@ -109,7 +88,6 @@ def emojis_entfernen(text: str) -> str:
 
 
 def profil_hinweise(profil: dict, logo_vorhanden: bool, heute: datetime.date = None) -> list:
-    """Hinweise zum Unternehmensprofil selbst (fehlende oder möglicherweise veraltete Angaben)."""
     profil = profil or {}
     heute = heute or datetime.date.today()
     hinweise = []
@@ -132,19 +110,16 @@ def profil_hinweise(profil: dict, logo_vorhanden: bool, heute: datetime.date = N
             hinweise.append(f"Das Profil wurde zuletzt vor {tage} Tagen aktualisiert. "
                             "Sind Öffnungszeiten, Preise und Angebote noch aktuell?")
     except ValueError:
-        pass  # noch nie gespeichert -> kein Altershinweis
+        pass
     return hinweise
 
 
 def hashtag_anhaengen(caption: str, tag: str, maximum: int = None, kuerzen=None) -> str:
-    """Hängt einen Hashtag an; bleibt dabei im Zeichenlimit (kuerzen = hart_kuerzen aus app.py)."""
     neu = f"{(caption or '').rstrip()} {tag}".strip()
     if maximum and len(neu) > maximum and kuerzen:
         return f"{kuerzen(caption, maximum - len(tag) - 1)} {tag}"
     return neu
 
-
-# --- Öffnungszeiten: Eingabe prüfen und vereinheitlichen ----------------------------
 
 WOCHENTAGE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 WOCHENTAGE_LANG = {"Mo": "Montag", "Di": "Dienstag", "Mi": "Mittwoch", "Do": "Donnerstag",
@@ -154,8 +129,6 @@ _SPANNE = re.compile(rf"^\s*{_ZEIT}\s*(?:uhr)?\s*[-–—]\s*{_ZEIT}\s*(?:uhr)?\
 
 
 def normalisiere_oeffnungszeit(text: str):
-    """'6-12.30, 14-18' -> (True, '06:00–12:30, 14:00–18:00'); 'zu' -> (True, 'geschlossen');
-    leer -> (True, ''); nicht lesbar -> (False, Originaltext)."""
     t = (text or "").strip()
     if not t:
         return True, ""
@@ -173,22 +146,16 @@ def normalisiere_oeffnungszeit(text: str):
     return True, ", ".join(spannen)
 
 
-# --- Hashtag-Regel für Feed und Karussell ------------------------------------------------
-# Vorgabe: genau 5 Hashtags – 1. Unternehmensname, 2. Ort (aus der Anschrift), 3.–5. thematisch.
-# Die Hashtags stehen in einer eigenen Zeile und zählen NICHT zum Primärtext-Limit. Storys: keine Pflicht.
-
 HASHTAG_ANZAHL = 5
 _RECHTSFORMEN = re.compile(r"\b(gmbh|mbh|ug|ag|kg|ohg|gbr|e\.?\s?k\.?|e\.?\s?v\.?|co\.?|inh\.?|haftungsbeschränkt)\b",
                            re.IGNORECASE)
 
 
 def hashtag_regel_gilt(plattform_format: str) -> bool:
-    # Feed und Karussell: genau 5 Hashtags (redaktionelle Regel); Story: keine Pflicht
     return str(plattform_format or "").endswith(("_feed", "_karussell", "_reels"))
 
 
 def als_hashtag(text: str) -> str:
-    """'Blumen Müller GmbH & Co. KG' -> '#BlumenMüller'; 'Filderstadt-Bernhausen' -> '#FilderstadtBernhausen'."""
     text = _RECHTSFORMEN.sub(" ", text or "")
     woerter = re.findall(r"[^\W_]+", text)
     if not woerter:
@@ -197,7 +164,6 @@ def als_hashtag(text: str) -> str:
 
 
 def feste_hashtags(profil: dict) -> list:
-    """Die beiden festen Hashtags: Unternehmensname und Ort (Ort nach der PLZ; Fallback: alter Standort)."""
     profil = profil or {}
     tags = [als_hashtag(profil.get("unternehmensname", "")),
             als_hashtag(profil.get("ort") or "")]
@@ -205,7 +171,6 @@ def feste_hashtags(profil: dict) -> list:
 
 
 def trenne_hashtags(caption: str):
-    """-> (Text ohne Hashtags, [Hashtags in Reihenfolge, ohne Duplikate])."""
     tags = list(dict.fromkeys(HASHTAG.findall(caption or "")))
     text = HASHTAG.sub("", caption or "")
     text = re.sub(r"[ \t]+([.,!?;:])", r"\1", text)
@@ -215,8 +180,6 @@ def trenne_hashtags(caption: str):
 
 
 def hashtags_aufbauen(profil: dict, vorschlaege: list) -> list:
-    """Genau 5 Hashtags: feste zuerst, dann CI-Pflicht-Hashtags, dann die thematischen Vorschläge.
-    Reichen die Vorschläge nicht, wird mit der Branche aufgefüllt."""
     ergebnis, gesehen = [], set()
 
     def dazu(tag):
@@ -239,7 +202,6 @@ def caption_zusammensetzen(text: str, hashtags: list) -> str:
 
 
 def pruefe_hashtag_regel(profil: dict, hashtags: list) -> list:
-    """Hinweise, wenn die Hashtag-Zeile von der Vorgabe abweicht (nur Feed/Karussell)."""
     hinweise = []
     tags = [t.lower() for t in hashtags or []]
     if len(tags) != HASHTAG_ANZAHL:
@@ -249,10 +211,6 @@ def pruefe_hashtag_regel(profil: dict, hashtags: list) -> list:
             was = "Unternehmensname" if pos == 0 else "Ort"
             hinweise.append({"text": f"Vorgabe: Hashtag {pos + 1} ist der {was} ({tag}).", "ergaenzen": None})
     return hinweise
-
-
-
-# --- Keine Wiederholung: Bildtext (Headline) darf NICHT in der Caption stehen ------------------
 
 
 def _normalisiert(text: str) -> str:
@@ -265,8 +223,6 @@ def caption_wiederholt_headline(headline: str, caption_text: str) -> bool:
 
 
 def headline_aus_caption_entfernen(caption_text: str, headline: str) -> str:
-    """Entfernt die wörtlich wiederholte Headline (ohne Groß-/Kleinschreibung, samt Satzzeichen danach) aus der
-    Caption. Abgewandelte Wiederholungen bleiben stehen und werden nur als Hinweis gemeldet."""
     kopf = (headline or "").strip().rstrip(".!?:")
     if len(kopf) < 6:
         return caption_text
@@ -276,7 +232,6 @@ def headline_aus_caption_entfernen(caption_text: str, headline: str) -> str:
 
 
 def pruefe_bildtext_wiederholung(headline: str, caption_text: str) -> list:
-    """Hinweis mit „entfernen“, wenn die Caption den Text auf dem Bild wiederholt."""
     if not caption_wiederholt_headline(headline, caption_text):
         return []
     return [{"text": f"Die Caption wiederholt den Text auf dem Bild („{headline.strip()}“). Bild und Caption sollen "
