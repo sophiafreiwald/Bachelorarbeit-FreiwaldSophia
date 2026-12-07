@@ -61,6 +61,7 @@ WEBSITE_TONALITAET_SYSTEM = (
 )
 
 
+# --- 1. DIALOG ------------------------------------------------------------------------------------
 ZIEL_OPTIONEN = ["Bekanntheit", "Produktwissen", "Einstellung", "Kauf- und Wiederkaufabsicht"]
 
 WIRKUNGSEBENEN = {
@@ -233,6 +234,7 @@ def dialog_auswertung_prompts(schritt: str, antwort: str, profile: dict, ctx: di
     return {"system": DIALOG_AUSWERTUNG_SYSTEM, "user": user}
 
 
+# --- 2. POST_GENERIERUNG --------------------------------------------------------------------------
 MODELL = "gpt-6-luna"
 GESAMT_TEMPERATUR = 0.8
 ANZAHL_BEITRAEGE = 3
@@ -513,6 +515,7 @@ def ideen_prompts(p: dict) -> dict:
     return {"system": IDEEN_SYSTEM, "user": user}
 
 
+# --- 3. QUALITÄTSSICHERUNG TEXT -------------------------------------------------------------------
 FEEDBACK_SYSTEM = (
     "Du begutachtest kritisch-konstruktiv einen organischen Instagram-/Facebook-Beitragsentwurf für ein KMU. "
     "Bewerte ausschließlich die Textelemente des Entwurfs, das bekannte Unternehmensprofil, das Kommunikationsziel "
@@ -664,6 +667,7 @@ def anrede_korrektur_system(anrede: str) -> str:
     )
 
 
+# --- 4. BILDERSTELLUNG ----------------------------------------------------------------------------
 BILD_GESTALTUNGSPRINZIPIEN = (
     "GESTALTUNGSPRINZIPIEN:\n"
     "1. Kommunikationslogik: Das Bild übernimmt im AIDA-Aufbau die Stufe Attention (Aufmerksamkeit wecken) und "
@@ -762,6 +766,7 @@ def bild_prompt(profile: dict, context: dict, post: dict, aenderungswunsch: str 
     )
 
 
+# --- 5. FAKTENCHECK -------------------------------------------------------------------------------
 FAKTENCHECK_SYSTEM = (
     "Du prüfst einen organischen Social-Media-Beitrag auf KONKRETE sachliche Widersprüche gegenüber übergebenen "
     "Unternehmensquellen.\n\n"
