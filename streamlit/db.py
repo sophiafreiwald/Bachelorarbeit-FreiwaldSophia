@@ -43,7 +43,7 @@ _startdaten_kopieren()
 
 
 def portabler_pfad(pfad: str) -> str:
-    """Gespeicherte absolute Dateipfade (z. B. vom eigenen Mac: …/06_streamlit/uploads/logos/4.png) auf den
+    """Gespeicherte absolute Dateipfade (z. B. vom eigenen Mac: …/streamlit/uploads/logos/4.png) auf den
     uploads-Ordner dieser Installation abbilden, damit Logos, Schriften und Bilder auch online gefunden
     werden. Existiert die Datei, bleibt der Pfad unverändert."""
     if not pfad or os.path.exists(pfad) or pfad.startswith(("http://", "https://")):
@@ -139,6 +139,19 @@ def init_db():
             conn.execute("ALTER TABLE scheduled_posts ADD COLUMN slide_urls TEXT DEFAULT ''")
         if "seitenverhaeltnis" not in spalten:  # Feed/Karussell: 4:5 oder 1:1
             conn.execute("ALTER TABLE scheduled_posts ADD COLUMN seitenverhaeltnis TEXT DEFAULT ''")
+        _ordnerpfade_aktualisieren(conn)
+
+
+# Ordner umbenannt (06_streamlit -> streamlit, 03_pictures -> pictures): gespeicherte Bildpfade und -links anpassen.
+_ORDNER_UMBENANNT = (("/main/03_pictures/", "/main/pictures/"), ("/06_streamlit/", "/streamlit/"))
+
+
+def _ordnerpfade_aktualisieren(conn):
+    for tabelle, spalte in (("scheduled_posts", "image_url"), ("scheduled_posts", "slide_urls"),
+                            ("profiles", "logo_path"), ("profiles", "ci_schrift_datei")):
+        for alt, neu in _ORDNER_UMBENANNT:
+            conn.execute(f"UPDATE {tabelle} SET {spalte} = REPLACE({spalte}, ?, ?) WHERE {spalte} LIKE ?",
+                         (alt, neu, f"%{alt}%"))
 
 
 # Spalten, die nach dem ersten Release von profiles hinzugekommen sind.
