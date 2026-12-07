@@ -1,8 +1,8 @@
-# Content-Engine – Bachelorarbeit Sophia Freiwald
+## Entwicklung einer KI-gestützen Content-Engine 
+## Bachelorarbeit Sophia Freiwald (45546)
 
-KI-gestützte Content-Engine für organische Instagram- und Facebook-Beiträge von KMU (Streamlit-App).
 
-## Lokal starten
+## Anwendung lokal starten
 
 Im Ordner `streamlit`:
 
@@ -19,17 +19,33 @@ Der OpenAI-Schlüssel steht in einer Datei `.env` neben `app.py` (wird nicht hoc
 API_CHATGPT=sk-...
 ```
 
-## Online bereitstellen (Railway, mit dauerhaftem Speicher)
+## Aufbau und Ordnerstruktur 
+## In der Datei app.py ist die Logik und der Ablauf der App definiert
+## In der Datei prompts.py ist die gesamte Promptarchitektur beschrieben 
+## In der Datei hinweise.py sind die Regeln zur automatische Prüfung CI-Abweichungen, veraltete Angaben hinterlegt und Prüfung der Angaben passend zum Unternehmensprofil hinterlegt 
+## In der Datei werbebild.py sind die Specs enthalten für die Erstellung der Bilder, Information zur Erstellung von Texten sowie dem KI-Hinweis enthalten
+## In der Datei db.py liegt die Datenbankstruktur ab, in welcher die Unternehmensdaten bei der lokalen Nutzung der Anwendung einfließen.
+## In der Datei style.css sind die Designanforderungen des Front-Ends abgelegt
+## In der Datei content_engine.de ist die Datenerhaltung bei der lokalen Nutzung der Anwendung abgelegt. Hier fließen alle Unternehmensdaten ein 
 
-1. Auf railway.com mit GitHub anmelden → **New Project** → **Deploy from GitHub repo** → dieses Repository.
-   Railway baut die App über das `Dockerfile` im Hauptordner.
-2. Im Service ein **Volume** hinzufügen (Mount-Pfad z. B. `/data`).
-3. Unter **Variables** eintragen: `API_CHATGPT` (OpenAI-Schlüssel) und `ADMIN_PASSWORT` (frei wählbar, für den Export).
-4. Unter **Settings → Networking** eine öffentliche Domain erzeugen und den Link teilen
-   (A/B-Test: Link mit `?evaluation=1`).
 
-Hinweise:
-- Datenbank und `uploads/` liegen im Volume. Beim allerersten Start wird `content_engine.db` aus dem Repository
-  als Startstand kopiert, danach nie wieder überschrieben – neue Commits ändern die Daten nicht.
-- Datenexport: Link mit `?export=1` öffnen → „Datenexport (Auswertung)“ → Admin-Passwort → ZIP mit Datenbank
-  und Bildern.
+## Die App ist Online auf Railway bereitstellen und kann unter folgendem Link erreicht werden:
+## https://bachelorarbeit-freiwaldsophia-production.up.railway.app/
+
+## Testaccount (Bei Nutzung über Railway)
+## Email:funkenwerk-elektrotechnik@mail.de
+## Passwort: 12345678
+
+## Testaccount (Bei lokaler Benutzung)
+## Email: krumeundbohne@mail.de
+## Passwort: 12345678
+
+
+## Wenn Sie die Funktionsweise das A/B-Test ausprobieren möchten, nutzen Sie bitte den folgenden Link:
+## https://bachelorarbeit-freiwaldsophia-production.up.railway.app/?evaluation=1 
+
+## Was fließt in den A/B-Test ein?
+## Es werden zeitgleich zwei Beitragsvarianten mit den selben Angaben (Beitragsthema, Ziel, Specs. etc.) generiert
+## Der Unterschied liegt in der Umsetzung. Eine Beitragsvariante wird mit der entwickelten Prompt-Architektur erstellt 
+## und eine Beitragsvariante bekommt nur die Angaben zum gewünschten Beitragsziel übergeben. 
+## Dies soll die Funktionsweise der entwickelten Prompt-Architektur aufzeigen.
