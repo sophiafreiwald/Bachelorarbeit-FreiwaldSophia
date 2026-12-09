@@ -121,8 +121,6 @@ def init_db():
         spalten = {row["name"] for row in conn.execute("PRAGMA table_info(scheduled_posts)")}
         if "plattform_format" not in spalten:
             conn.execute("ALTER TABLE scheduled_posts ADD COLUMN plattform_format TEXT DEFAULT ''")
-        if "video_url" in spalten:
-            conn.execute("ALTER TABLE scheduled_posts DROP COLUMN video_url")
         if "slide_urls" not in spalten:
             conn.execute("ALTER TABLE scheduled_posts ADD COLUMN slide_urls TEXT DEFAULT ''")
         if "seitenverhaeltnis" not in spalten:
@@ -163,34 +161,6 @@ _NEUE_PROFIL_SPALTEN = {
 }
 
 
-_ENTFERNTE_PROFIL_SPALTEN = ("produkte", "fakten", "standort", "instagram_account_id", "facebook_page_id",
-                             "website_fakten")
-
-
-def _produkte_in_positionierung(conn):
-    def bereinigt(text):
-        return " ".join((text or "").replace(";", ",").split())
-
-    for row in conn.execute("SELECT user_id, produkte, positionierung FROM profiles").fetchall():
-        produkte, positionierung = bereinigt(row["produkte"]), (row["positionierung"] or "").strip()
-        if not produkte or positionierung.startswith("Angebot:"):
-            continue
-        teile = [f"Angebot: {produkte}"]
-        if positionierung:
-            teile.append(f"Besonderheit: {bereinigt(positionierung)}")
-        conn.execute("UPDATE profiles SET positionierung = ? WHERE user_id = ?", ("; ".join(teile), row["user_id"]))
-
-
-def _fakten_in_ci_besonderheiten(conn):
-    for row in conn.execute("SELECT user_id, fakten, ci_besonderheiten FROM profiles").fetchall():
-        fakten = (row["fakten"] or "").strip()
-        if not fakten:
-            continue
-        bisher = (row["ci_besonderheiten"] or "").strip()
-        neu = f"{bisher}\n{fakten}" if bisher else fakten
-        conn.execute("UPDATE profiles SET ci_besonderheiten = ? WHERE user_id = ?", (neu, row["user_id"]))
-
-
 ALTERSGRUPPEN = ["14–31 Jahre", "32–46 Jahre", "47–61 Jahre", "62–80 Jahre", "Keine bestimmte Altersgruppe"]
 
 
@@ -199,15 +169,6 @@ def _migrate_profiles_schema(conn):
     for spalte, definition in _NEUE_PROFIL_SPALTEN.items():
         if spalte not in vorhandene_spalten:
             conn.execute(f"ALTER TABLE profiles ADD COLUMN {spalte} {definition}")
-    if "produkte" in vorhandene_spalten:
-        _produkte_in_positionierung(conn)
-    if "fakten" in vorhandene_spalten:
-        _fakten_in_ci_besonderheiten(conn)
-    if "standort" in vorhandene_spalten:
-        conn.execute("UPDATE profiles SET ort = standort WHERE COALESCE(ort, '') = '' AND COALESCE(standort, '') != ''")
-    for spalte in _ENTFERNTE_PROFIL_SPALTEN:
-        if spalte in vorhandene_spalten:
-            conn.execute(f"ALTER TABLE profiles DROP COLUMN {spalte}")
 
 
 def _hash_password(password: str, salt: str) -> str:

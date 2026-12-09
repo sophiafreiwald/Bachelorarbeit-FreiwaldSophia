@@ -49,15 +49,6 @@ GENERIERTE_BILDER_VERZEICHNIS = os.path.join(
 
 db.init_db()
 
-WERBEBILD_VERSION_ERWARTET = 23
-if getattr(werbebild, "VERSION", 0) != WERBEBILD_VERSION_ERWARTET:
-    st.error(
-        f"werbebild.py ist veraltet (Version {getattr(werbebild, 'VERSION', 'alt')}, erwartet "
-        f"{WERBEBILD_VERSION_ERWARTET}). Bitte die neue werbebild.py in den Ordner "
-        f"{os.path.dirname(os.path.abspath(werbebild.__file__))} legen und die App im Terminal "
-        "mit Strg+C beenden und neu starten (streamlit run app.py)."
-    )
-    st.stop()
 
 def _farbschema_sicherstellen():
     from streamlit import config as st_config
@@ -1251,8 +1242,6 @@ def feedback_unter_feldern(i: int, generiert: dict, eingaben: dict, plaetze: dic
         ohne_platz = ([], [])
         for nr, art in enumerate(("staerken", "verbesserungen")):
             for eintrag in feedback.get(art, []):
-                if not isinstance(eintrag, dict):
-                    eintrag = {"felder": [], "text": str(eintrag)}
                 ziele = [f for f in eintrag["felder"] if f in plaetze]
                 for f in ziele:
                     je_feld[f][nr].append(eintrag["text"])
