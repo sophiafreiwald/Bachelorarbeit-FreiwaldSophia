@@ -20,7 +20,7 @@ streamlit run app.py
 ## In der Datei hinweise.py sind die Regeln zur automatische Prüfung CI-Abweichungen, veraltete Angaben hinterlegt und Prüfung der Angaben passend zum Unternehmensprofil hinterlegt. 
 ## In der Datei werbebild.py sind die Specs enthalten für die Erstellung der Bilder, Information zur Erstellung von Texten sowie dem KI-Hinweis enthalten.
 ## In der Datei db.py liegt die Datenbankstruktur ab, in welcher die Unternehmensdaten bei der lokalen Nutzung der Anwendung einfließen.
-## In der Datei content_engine.de ist die Datenerhaltung bei der lokalen Nutzung der Anwendung abgelegt. Hier fließen alle Unternehmensdaten ein 
+## In der Datei content_engine.db ist die Datenerhaltung bei der lokalen Nutzung der Anwendung abgelegt. Hier fließen alle Unternehmensdaten ein 
 ## In der Datei style.css sind die Designanforderungen des Front-Ends abgelegt
 
 
@@ -31,16 +31,12 @@ streamlit run app.py
 ## Email:funkenwerk-elektrotechnik@mail.de
 ## Passwort: 12345678
 
-## Testaccount (Bei lokaler Benutzung)
-## Email: krumeundbohne@mail.de
-## Passwort: 12345678
-
 
 ## Wenn Sie die Funktionsweise das A/B-Test ausprobieren möchten, nutzen Sie bitte den folgenden Link:
 ## https://bachelorarbeit-freiwaldsophia-production.up.railway.app/?evaluation=1 
 
 ## Was fließt in den A/B-Test ein?
 ## Es werden zeitgleich zwei Beitragsvarianten mit den selben Angaben (Beitragsthema, Ziel, Specs. etc.) generiert
-## Der Unterschied liegt in der Umsetzung. Eine Beitragsvariante wird mit der entwickelten Prompt-Architektur erstellt 
-## und eine Beitragsvariante bekommt nur die Angaben zum gewünschten Beitragsziel übergeben. 
+## Der Unterschied liegt in der Umsetzung: Eine Beitragsvariante wird mit der entwickelten Prompt-Architektur erstellt 
+## und eine Beitragsvariante bekommt nur die Angaben zum gewünschten Beitragsziel, Plattform und Format übergeben. 
 ## Dies soll die Funktionsweise der entwickelten Prompt-Architektur aufzeigen.
