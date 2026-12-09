@@ -607,10 +607,8 @@ UEBERARBEITEN_SYSTEM = (
 def ueberarbeiten_anweisung(entwurf: dict, feedback: dict, maximum=None, ohne_hashtags: bool = False,
                             fakten: str = "", profil: dict = None, headline_max=None) -> str:
     def zeile(v):
-        if isinstance(v, dict):
-            felder = ", ".join(v.get("felder") or [])
-            return f"- {'[' + felder + '] ' if felder else ''}{v.get('text', '')}"
-        return f"- {v}"
+        felder = ", ".join(v.get("felder") or [])
+        return f"- {'[' + felder + '] ' if felder else ''}{v.get('text', '')}"
     vorschlaege = "\n".join(zeile(v) for v in (feedback or {}).get("verbesserungen", []))
     return (
         (f"VERBINDLICHE PROFILVORGABEN:\n{profilvorgaben_text(profil)}\n\n" if profil else "")
