@@ -90,7 +90,7 @@ ANREDE_OPTIONEN = ["Sie", "Du"]
 PLATTFORMEN = {"instagram": "Instagram", "facebook": "Facebook"}
 BEITRAGSARTEN = {"feed": "Feed", "karussell": "Karussell", "story": "Story"}
 
-_CAPTION_IG = {"primaertext_min": None, "primaertext_max": 2100,
+_CAPTION_IG = {"primaertext_min": None, "primaertext_max": 2200,
                "caption_empfehlung": "kurz 70–125 Zeichen für Reichweite; lang 150–300 Wörter für informativen Content"}
 _CAPTION_FB = {"primaertext_min": None, "primaertext_max": 63206,
                "caption_empfehlung": "kurz ca. 80 Zeichen für Engagement; lang 100–250 Wörter für Angebote"}

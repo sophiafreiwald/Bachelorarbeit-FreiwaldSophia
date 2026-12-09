@@ -1,8 +1,9 @@
 ## Entwicklung einer KI-gestützen Content-Engine 
 ## Bachelorarbeit Sophia Freiwald (45546)
 
+## Lieber Herr Kirenz, 
 
-## Anwendung lokal starten
+## so können Sie die Anwendung lokal starten:
 
 Im Ordner `streamlit`:
 
@@ -13,23 +14,17 @@ python3 -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Der OpenAI-Schlüssel steht in einer Datei `.env` neben `app.py` (wird nicht hochgeladen):
-
-```
-API_CHATGPT=sk-...
-```
-
 ## Aufbau und Ordnerstruktur 
-## In der Datei app.py ist die Logik und der Ablauf der App definiert
-## In der Datei prompts.py ist die gesamte Promptarchitektur beschrieben 
-## In der Datei hinweise.py sind die Regeln zur automatische Prüfung CI-Abweichungen, veraltete Angaben hinterlegt und Prüfung der Angaben passend zum Unternehmensprofil hinterlegt 
-## In der Datei werbebild.py sind die Specs enthalten für die Erstellung der Bilder, Information zur Erstellung von Texten sowie dem KI-Hinweis enthalten
+## In der Datei app.py ist die Logik und der Ablauf der App definiert.
+## In der Datei prompts.py ist die gesamte Promptarchitektur.
+## In der Datei hinweise.py sind die Regeln zur automatische Prüfung CI-Abweichungen, veraltete Angaben hinterlegt und Prüfung der Angaben passend zum Unternehmensprofil hinterlegt. 
+## In der Datei werbebild.py sind die Specs enthalten für die Erstellung der Bilder, Information zur Erstellung von Texten sowie dem KI-Hinweis enthalten.
 ## In der Datei db.py liegt die Datenbankstruktur ab, in welcher die Unternehmensdaten bei der lokalen Nutzung der Anwendung einfließen.
-## In der Datei style.css sind die Designanforderungen des Front-Ends abgelegt
 ## In der Datei content_engine.de ist die Datenerhaltung bei der lokalen Nutzung der Anwendung abgelegt. Hier fließen alle Unternehmensdaten ein 
+## In der Datei style.css sind die Designanforderungen des Front-Ends abgelegt
 
 
-## Die App ist Online auf Railway bereitstellen und kann unter folgendem Link erreicht werden:
+## Die App ist Online auf Railway bereitgestellt und kann unter folgendem Link erreicht werden:
 ## https://bachelorarbeit-freiwaldsophia-production.up.railway.app/
 
 ## Testaccount (Bei Nutzung über Railway)
