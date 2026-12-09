@@ -199,6 +199,25 @@ def plattform_vorgaben(key: str, verhaeltnis: str = "") -> dict:
 
 def bild_erforderlich(content_type: str) -> bool:
     return content_type in ("bild", "beides")
+ROBOTER_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    '<defs><clipPath id="k"><circle cx="32" cy="32" r="32"/></clipPath></defs>'
+    '<g clip-path="url(#k)">'
+    '<rect width="64" height="64" fill="#6E6845"/>'
+    '<line x1="32" y1="8" x2="32" y2="17" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>'
+    '<circle cx="32" cy="7.5" r="3.4" fill="#FFFFFF"/>'
+    '<rect x="9" y="25" width="7" height="12" rx="3.5" fill="#E8DBCD"/>'
+    '<rect x="48" y="25" width="7" height="12" rx="3.5" fill="#E8DBCD"/>'
+    '<rect x="13" y="16" width="38" height="29" rx="12" fill="#FFFFFF"/>'
+    '<rect x="18" y="22.5" width="28" height="15" rx="7.5" fill="#E8DBCD"/>'
+    '<circle cx="26" cy="30" r="3" fill="#4B4E49"/>'
+    '<circle cx="38" cy="30" r="3" fill="#4B4E49"/>'
+    '<rect x="27" y="44" width="10" height="7" fill="#FFFFFF"/>'
+    '<ellipse cx="32" cy="64" rx="19" ry="13" fill="#FFFFFF"/>'
+    '</g></svg>'
+)
+ROBOTER_AVATAR = ('<img alt="Content-Engine" style="width:100%;height:100%;display:block" src="data:image/svg+xml;base64,'
+                  + base64.b64encode(ROBOTER_SVG.encode()).decode() + '">')
 NAV_ITEMS = [("chat", "Beitrag erstellen"), ("vorschlaege", "Posting-Vorschläge"), ("kalender", "Content-Kalender"), ("profil", "Profil")]
 LOGO_VERZEICHNIS = os.path.join(db.UPLOADS_VERZEICHNIS, "logos")
 
@@ -2311,7 +2330,7 @@ def render_chat_page():
         with chat_col:
             for m in st.session_state.chat_history:
                 rolle = "user" if m["role"] == "user" else "assistant"
-                avatar_kuerzel = "→" if rolle == "assistant" else user_initialen
+                avatar_inhalt = ROBOTER_AVATAR if rolle == "assistant" else html.escape(user_initialen)
                 ausrichtung = "flex-direction:row-reverse;" if rolle == "user" else ""
                 bubble_style = (
                     "background:#E8DBCD;border-top-right-radius:4px;max-width:420px;"
@@ -2322,9 +2341,9 @@ def render_chat_page():
                 st.html(
                     f"""
                     <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:16px;{ausrichtung}">
-                      <div style="width:30px;height:30px;border-radius:50%;flex:0 0 auto;display:flex;
+                      <div style="width:36px;height:36px;border-radius:50%;flex:0 0 auto;display:flex;
                                   align-items:center;justify-content:center;font-size:12px;font-weight:700;
-                                  color:#fff;background:{avatar_bg};">{html.escape(avatar_kuerzel)}</div>
+                                  color:#fff;background:{avatar_bg};overflow:hidden;">{avatar_inhalt}</div>
                       <div style="padding:14px 18px;font-size:14px;line-height:1.6;border-radius:14px;
                                   font-family:'Work Sans',sans-serif;color:#181818;{bubble_style}">
                         {formatiere_chat_text(m['content'])}
