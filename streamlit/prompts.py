@@ -328,7 +328,7 @@ W16. KARUSSELL (nur wenn PLATTFORM_FORMAT ein Karussell ist): Jeder Beitrag ist 
 W17. MARKENPERSÖNLICHKEIT: Verbinde sachliche Informationen immer mit Inhalten, die die Persönlichkeit des Unternehmens zeigen (Haltung, Werte, Menschen oder Arbeitsweise, soweit im Profil belegt); vermeide rein informative Beiträge ohne erkennbaren Unternehmensbezug. Ein im ANGEBOT bestätigtes Angebot oder ein Rabatt wird klar herausgestellt. Dies gilt insbesondere für Facebook.
 
 ABSCHNITT 3 – BILDGESTALTUNG (auf Grundlage der Werbebotschaft aus Abschnitt 2)
-Entwickle für jeden Beitrag die Bildidee erst, nachdem Headline und Caption feststehen. Das Bild muss die Werbebotschaft visuell tragen und zum Rahmen aus Abschnitt 1 passen. Entfällt das Bild laut CONTENT_TYPE_APP („caption“), liefere „bild_prompt“ als leeren String.
+Entwickle für jeden Beitrag die Bildidee erst, nachdem Headline und Caption feststehen. Das Bild muss die Werbebotschaft visuell tragen und zum Rahmen aus Abschnitt 1 passen.
 B1. Kommunikationslogik (gilt für Feed, Karussell und Story gleich): Das Bild übernimmt im AIDA-Aufbau die Stufe Attention (Aufmerksamkeit wecken), visualisiert die Kommunikationsbotschaft nach Lasswell („sagt was“ = Unteraspekt und Werbebotschaft) passend zur Zielgruppe („zu wem“) und zur Wirkungsebene („mit welcher Wirkung“) und trägt nach Schulz von Thun die Selbstoffenbarung: Motiv, Szene und Stimmung zeigen, wofür das Unternehmen steht (Positionierung, Haltung oder Arbeitsweise). Das Motiv passt inhaltlich zu Headline und Text, ohne deren Text zu wiederholen.
 B2. Plattform: Instagram – ästhetische und perfekt inszenierte Bilder mit hohem Fokus auf hochwertigem Content und Einhaltung der CI-Vorgaben. Facebook – Bilder, die informative Inhalte (z. B. Anwendung eines Produktes), Identifikation oder Unterhaltung unterstützen.
 B3. Gestalte die Farbkomplexität bewusst und nicht pauschal minimal: abhängig vom Motiv, der Botschaft und der Stimmung/Komplexität des begleitenden Textes. Eine höhere Farbkomplexität kann sinnvoll sein, ist aber keine Erfolgsgarantie.
@@ -359,12 +359,8 @@ Antworte ausschließlich als valides JSON-Objekt ohne Markdown oder Erklärung:
 „beitraege“ enthält GENAU DREI Objekte. „slides“ ist nur beim Karussell gefüllt: Liste mit 2–10 Objekten {"headline":"Überschrift der Karte, höchstens 40 Zeichen","text":"kurzer Text zur Karte, 1–2 Sätze","bild_prompt":"Bildbeschreibung dieser Karte"}; sonst eine leere Liste.
 HASHTAGS: „hashtags“ enthält GENAU DREI unterschiedliche, thematisch relevante Hashtags. Gib weder den Unternehmensnamen noch den Ort als Hashtag aus – die App ergänzt beide selbst. „post_text“ enthält keine Hashtags."""
 
-CONTENT_TYPE_LABEL = {"idee": "idee (Ideenskizze)", "bild": "bild (nur Bild)", "caption": "caption (nur Text)",
+CONTENT_TYPE_LABEL = {"idee": "idee (Ideenskizze)", "bild": "bild (nur Bild)",
                       "beides": "beides (Bild mit Caption)"}
-
-
-def overlay_position(plattform_format: str) -> str:
-    return "Bildmitte"
 
 
 def _format_konfiguration(p: dict) -> str:
@@ -375,7 +371,7 @@ def _format_konfiguration(p: dict) -> str:
                      "die Botschaft tragen Headline, CTA und Bild")
         if v.get("ueberschrift_max"):
             teile.append(f"Headline höchstens {v['ueberschrift_max']} Zeichen (konfiguriertes Limit)")
-        teile.append(f"Bildtext-Position (technisch festgelegt): {overlay_position(p.get('plattform_format'))}")
+        teile.append("Bildtext-Position (technisch festgelegt): Bildmitte")
         return "; ".join(teile)
     if v.get("caption_empfehlung"):
         teile.append(f"Caption-Längenempfehlung laut Plattformtabelle: {v['caption_empfehlung']} – wähle den "
@@ -387,9 +383,7 @@ def _format_konfiguration(p: dict) -> str:
         teile.append("Caption: keine Zeichengrenze konfiguriert")
     if v.get("ueberschrift_max"):
         teile.append(f"Headline höchstens {v['ueberschrift_max']} Zeichen (konfiguriertes Limit)")
-    teile.append(f"Bildtext-Position (technisch festgelegt): {overlay_position(p.get('plattform_format'))}")
-    if v.get("safezone"):
-        teile.append(f"Safezone: {v['safezone']}")
+    teile.append("Bildtext-Position (technisch festgelegt): Bildmitte")
     if p.get("hashtag_regel"):
         teile.append(f"Redaktionelle Hashtag-Regel der App: insgesamt {p.get('hashtag_anzahl', 5)} Hashtags = "
                      "automatisch angehängte + die drei aus „hashtags“; Hashtags stehen getrennt vom post_text")
@@ -745,7 +739,7 @@ def bild_prompt(profile: dict, context: dict, post: dict, aenderungswunsch: str 
     unternehmen = " | ".join(x for x in (profile.get("unternehmensname"), profile.get("branche"),
                                          profile.get("positionierung")) if x) or "unbekannt"
     overlay = ("keine Freifläche nötig" if overlay_modus == "kein_text" else
-               f"ruhiger, natürlicher Bereich in der {overlay_position(plattform)} (die App setzt dort später "
+               "ruhiger, natürlicher Bereich in der Bildmitte (die App setzt dort später "
                "selbst Text; im Bild selbst KEINEN Text und KEINE Fläche dafür zeichnen)")
     return (
         "ERSTELLE EIN BILD FÜR EINEN ORGANISCHEN SOCIAL-MEDIA-BEITRAG.\n\n"
