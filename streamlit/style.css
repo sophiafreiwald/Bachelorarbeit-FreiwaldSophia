@@ -1,38 +1,21 @@
-/* Content-Engine – Stylesheet der Anwendung (eigene CI der App, nicht die CI der Unternehmen).
-   Wird von app.py beim Start geladen (siehe stylesheet_laden). Schriften: Space Grotesk, Work Sans (Google Fonts). */
-
-  /* Farbpalette „Tranquil Earthtones“ (Welkin Studio) – Rollen:
-       Creme      #FBF9F5  Seitenhintergrund
-       Weiß       #FFFFFF  Flächen: Karten, Kopfzeile, Eingabefelder
-       Beige      #E8DBCD  warme Hervorhebung: eigene Chat-Nachrichten, geplante Beiträge, Bild-Platzhalter
-       Salbei     #D5DCD0  ruhige Hervorhebung: veröffentlichte Beiträge, Erfolg, Nebentext in der Seitenleiste
-       Oliv       #8F8862  Akzent ohne Text: Markierungen, „heute“, Rahmen, Symbole
-       Oliv dunkel #6E6845 Akzent mit Text: Hauptknöpfe, Links (Oliv selbst hat mit Weiß nur 3,6:1 Kontrast)
-       Anthrazit  #4B4E49  Seitenleiste, Nebentext
-       Schwarz    #181818  Haupttext
-     Kontraste (WCAG): Weiß/Oliv dunkel 5,6:1 · Salbei/Anthrazit 6,0:1 · Anthrazit/Creme 8,0:1 */
   :root{
     --creme:#FBF9F5; --weiss:#FFFFFF; --beige:#E8DBCD; --salbei:#D5DCD0;
     --oliv:#8F8862; --oliv-dunkel:#6E6845; --oliv-tief:#57523A; --anthrazit:#4B4E49; --schwarz:#181818;
 
-    --bg:var(--weiss); --bg-soft:var(--creme); --ink:var(--schwarz); --ink-soft:var(--anthrazit);
+    --bg-soft:var(--creme); --ink:var(--schwarz); --ink-soft:var(--anthrazit);
     --line:#E4DDD2; --accent:var(--oliv); --accent-text:var(--oliv-dunkel); --accent-soft:var(--beige);
     --primary:var(--oliv-dunkel); --primary-hover:var(--oliv-tief);
     --sidebar-bg:var(--anthrazit); --sidebar-text:var(--creme); --sidebar-dim:var(--salbei);
-    --success:var(--oliv-dunkel); --success-soft:var(--salbei);
   }
   html, body, [class*="css"] { font-family: 'Work Sans', sans-serif; }
   h1,h2,h3,h4 { font-family: 'Space Grotesk', sans-serif; color: var(--ink); }
   a { color: var(--accent-text); }
-  /* NICHT den ganzen Header verstecken – darin liegt der Auf-/Zuklapp-Button
-     der Sidebar. Nur das Streamlit-eigene Hamburger-Menü/Deploy-Button weg,
-     der Header selbst bleibt (transparent, schmal) klickbar. */
+
   #MainMenu, [data-testid="stToolbarActions"], footer { visibility: hidden; height: 0; }
   header[data-testid="stHeader"] { background: transparent; height: 2.5rem; }
   .block-container { padding: 0 !important; max-width: 100% !important; }
   div[data-testid="stAppViewContainer"] > .main, .stApp { background: var(--bg-soft); }
 
-  /* --- Sidebar: Anthrazit, Akzent Oliv ------------------------------------ */
   section[data-testid="stSidebar"] {
     background: var(--sidebar-bg) !important; width: 260px !important; min-width: 260px !important;
   }
@@ -77,18 +60,17 @@
     font-weight:500 !important; padding:4px 12px !important; text-decoration:underline;
   }
 
-  /* --- Haupt-Topbar (weißer Kopfbereich je Seite) -------------------- */
   .st-key-topbar { background:var(--weiss); border-bottom:1px solid var(--line); padding:24px 40px; }
   .st-key-topbar h1 { font-size:20px; margin:0; }
   .st-key-topbar p { margin:4px 0 0; font-size:13px; color:var(--ink-soft); }
-  /* Navigation: Desktop = Sidebar, Handy = Burgermenü oben rechts in der Topbar */
+
   .st-key-mobilnav { display:none; }
   .st-key-mobilnav [data-testid="stPopoverButton"] { border:none; background:transparent; padding:4px 8px; }
   .st-key-mobilnav [data-testid="stPopoverButton"] p { font-size:26px; }
   @media (max-width: 768px) {
     section[data-testid="stSidebar"], [data-testid="stExpandSidebarButton"] { display:none !important; }
-    header[data-testid="stHeader"] { display:none !important; }  /* sonst liegt er über dem Burgermenü */
-    /* Geöffnetes Menü: Hintergrund abdunkeln, damit das Menü gut lesbar ist (Tippen daneben schließt es) */
+    header[data-testid="stHeader"] { display:none !important; }
+
     body:has(.st-key-mobilnav [aria-expanded="true"]) [data-testid="stPopoverBody"] {
       box-shadow:0 0 0 100vmax rgba(24,24,24,.55) !important; }
     body:has(.st-key-mobilnav [aria-expanded="true"]) [data-testid="stMain"] { pointer-events:none; }
@@ -102,7 +84,6 @@
   }
   .st-key-pagebody { padding:32px 40px; }
 
-  /* --- Buttons allgemein ---------------------------------------------- */
   div.stButton button[kind="primary"], div.stFormSubmitButton > button[kind="primaryFormSubmit"] {
     background: var(--primary); border-color: var(--primary); color:var(--weiss); border-radius:9px;
     font-weight:600; font-size:14px;
@@ -116,11 +97,10 @@
   }
   div.stButton button[kind="secondary"]:hover { border-color:var(--oliv); color:var(--accent-text); }
 
-  /* Chat-Chips: pillenförmig statt rechteckig */
   .st-key-chat_chips div.stButton button { border-radius:999px !important; font-size:12px !important;
     padding:6px 14px !important; font-weight:600 !important; }
   .st-key-chat_chips div.stButton button[kind="secondary"] { color: var(--ink-soft) !important; }
-  /* Vorschläge immer vollständig lesbar: Text umbrechen statt mit „…“ abschneiden; alle Chips einer Reihe gleich hoch */
+
   .st-key-chat_chips div.stButton button { height:100% !important; min-height:40px; border-radius:20px !important; }
   .st-key-chat_chips div.stButton button * { white-space:normal !important; overflow:visible !important;
     text-overflow:clip !important; line-height:1.35 !important; }
@@ -129,26 +109,23 @@
   .st-key-chat_chips [data-testid="stColumn"] [data-testid="stElementContainer"],
   .st-key-chat_chips [data-testid="stColumn"] div.stButton { height:100%; }
 
-  /* Profil, Zielgruppe: Labels der ersten Zeile gleich hoch, Felder beginnen auf derselben Höhe */
   .st-key-zg_zeile1 [data-testid="stWidgetLabel"] { min-height:3.4em; display:flex; align-items:flex-end; }
 
-  /* Profil: Altersgruppen-Auswahl (st.pills) – ausgewählte Gruppen oliv gefüllt */
   button[data-variant="pills"][data-selected="true"] { background:var(--oliv-dunkel) !important;
     border-color:var(--oliv-dunkel) !important; color:var(--weiss) !important; }
   button[data-variant="pills"][data-selected="true"] * { color:var(--weiss) !important; }
 
-  /* Profil: Logo-Upload dezent – nur ein kleiner Knopf statt der großen Ablagefläche, deutsch beschriftet */
   [class*="st-key-logo_feld_"] [data-testid="stFileUploaderDropzone"] { background:transparent !important;
     border:none !important; padding:0 !important; min-height:0 !important; }
   [class*="st-key-logo_feld_"] [data-testid="stFileUploaderDropzoneInstructions"] { display:none !important; }
-  /* Knopf „Logo hochladen“ / „Logo ändern“ (nur der Upload-Knopf, nicht die Knöpfe der Dateizeile) */
+
   [class*="st-key-logo_feld_"] button[data-testid="stBaseButton-secondary"] { border-radius:9px;
     padding:4px 12px; min-height:0; font-size:0 !important; }
   [class*="st-key-logo_feld_"] button[data-testid="stBaseButton-secondary"] > * { display:none !important; }
   [class*="st-key-logo_feld_"] button[data-testid="stBaseButton-secondary"]::after { font-size:13px; font-weight:600; }
   .st-key-logo_feld_aendern button[data-testid="stBaseButton-secondary"]::after { content:"Logo ändern"; }
   .st-key-logo_feld_neu button[data-testid="stBaseButton-secondary"]::after { content:"Logo hochladen"; }
-  /* Nach dem Hochladen: statt Dateiname nur ein kleiner Knopf „Entfernen“ – das Logo steht links als Vorschau */
+
   [class*="st-key-logo_feld_"] [data-testid="stFileChip"] { background:transparent !important; border:none !important;
     padding:0 !important; }
   [class*="st-key-logo_feld_"] [data-testid="stFileChip"] > div,
@@ -161,24 +138,11 @@
   [class*="st-key-logo_feld_"] [data-testid="stFileChipDeleteBtn"] button::after { content:"Entfernen";
     font-size:13px; font-weight:600; color:var(--ink); }
 
-  /* Chat-Bubbles */
-  .ce-bubble-row { display:flex; gap:12px; align-items:flex-start; margin-bottom:16px; }
-  .ce-bubble-row.user { flex-direction:row-reverse; }
-  .ce-avatar-mini { width:30px; height:30px; border-radius:50%; flex:0 0 auto; display:flex;
-    align-items:center; justify-content:center; font-size:12px; font-weight:700; color:var(--weiss); }
-  .ce-avatar-mini.assistant { background:var(--oliv-dunkel); }
-  .ce-avatar-mini.user { background:var(--anthrazit); }
-  .ce-bubble { padding:14px 18px; font-size:14px; line-height:1.6; border-radius:14px; }
-  .ce-bubble.assistant { background:var(--weiss); border:1px solid var(--line); border-top-left-radius:4px; max-width:560px; }
-  .ce-bubble.user { background:var(--beige); border-top-right-radius:4px; max-width:420px; }
-
-  /* Vorschläge-Karten */
   .ce-card-image { aspect-ratio:1/1; background:var(--beige); border-radius:12px 12px 0 0;
     display:flex; align-items:center; justify-content:center; position:relative; margin:-1rem -1rem 12px -1rem; }
   .ce-score-badge { position:absolute; top:10px; left:10px; background:var(--weiss); border-radius:8px;
     padding:4px 9px; font-size:12px; font-weight:700; color:var(--oliv-dunkel); }
 
-  /* Kalender: Monatsraster mit anklickbaren Tagen und Beiträgen */
   .ce-monat { text-align:center; font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:16px; }
   .ce-wochentag { font-size:11px; font-weight:600; color:var(--ink-soft); text-align:center; }
   .ce-day-leer { min-height:72px; }
@@ -204,9 +168,7 @@
   .ce-kal-hilfe-handy { display:none; }
   .st-key-kalliste button { padding-left:4px !important; padding-right:4px !important; }
   .st-key-kalliste button p { font-size:13px !important; }
-  /* Kalender auf dem Handy (Anforderung Sophia, 01.11.2026): Monatsraster bleibt 7 Spalten breit und kompakt;
-     Tage mit Beiträgen tragen einen Punkt; die Liste „Als Nächstes geplant“ steht über dem Raster, dort lassen
-     sich die Beiträge direkt öffnen und bearbeiten. Desktop bleibt unverändert. */
+
   @media (max-width: 640px) {
     .st-key-kalraster [data-testid="stHorizontalBlock"] { flex-wrap:nowrap !important; gap:3px !important; }
     .st-key-kalraster [data-testid="stColumn"] { min-width:0 !important; width:auto !important; flex:1 1 0 !important; }
@@ -227,7 +189,6 @@
   .ce-status.geplant { background:var(--beige); color:var(--schwarz); }
   .ce-status.veroeffentlicht { background:var(--salbei); color:var(--schwarz); }
 
-  /* Login / Registrierung */
   .st-key-login_seite { max-width:1160px; margin:0 auto; padding:72px 56px 56px; }
   @media (max-width: 900px) { .st-key-login_seite { padding:28px 20px 40px; } }
   .ce-login-brand { background:var(--beige); color:var(--ink); border-radius:20px; padding:48px;
@@ -260,7 +221,7 @@
     align-items:center; gap:16px; flex-wrap:wrap; }
   .ce-reg-kopf small { font-size:12px; color:var(--ink-soft); }
   @media (max-width: 900px) {
-    /* Handy: Markenfläche (verkürzt) oben, Anmeldekarte darunter, beide mittig */
+
     .st-key-login_seite [data-testid="stHorizontalBlock"] { flex-direction:column; align-items:center; gap:20px !important; }
     .st-key-login_seite [data-testid="stColumn"] { width:100% !important; max-width:440px; flex:1 1 auto !important;
       min-width:0 !important; margin:0 auto; }
