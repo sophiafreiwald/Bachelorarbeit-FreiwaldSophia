@@ -6,7 +6,6 @@ import urllib.request
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-VERSION = 23
 
 FORMATE = {
     "ig_feed": (1080, 1350), "ig_karussell": (1080, 1350), "ig_story": (1080, 1920),

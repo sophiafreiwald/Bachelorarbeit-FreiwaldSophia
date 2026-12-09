@@ -11,25 +11,8 @@ import re
 
 import requests
 import streamlit as st
+from dotenv import load_dotenv
 from PIL import Image
-
-try:
-    from dotenv import load_dotenv  
-except ImportError:
-    def load_dotenv(pfad: str = None):
-        pfad = pfad or os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
-        if not os.path.exists(pfad):
-            return False
-        with open(pfad, encoding="utf-8") as datei:
-            for zeile in datei:
-                zeile = zeile.strip()
-                if not zeile or zeile.startswith("#") or "=" not in zeile:
-                    continue
-                schluessel, wert = zeile.split("=", 1)
-                schluessel = schluessel.replace("export ", "", 1).strip()
-                wert = wert.strip().strip('"').strip("'")
-                os.environ.setdefault(schluessel, wert)
-        return True
 
 import db
 import hinweise
@@ -91,27 +74,27 @@ PLATTFORM_SPEZIFIKA = {
     "ig_feed": {"plattform": "Instagram", "art": "Feed",
                 "tabelle": {"Format": "4:5 oder 1:1", "Caption": "70–125 Zeichen (Reichweite) · 150–300 Wörter (informativ) · max. 2.200 Zeichen",
                             "Hashtags": "bis zu 5"},
-                "verhaeltnis": "4:5", "safezone": "", **_CAPTION_IG, "ueberschrift_max": None, "hashtags_max": 5},
+                "verhaeltnis": "4:5", **_CAPTION_IG, "ueberschrift_max": None, "hashtags_max": 5},
     "ig_karussell": {"plattform": "Instagram", "art": "Karussell",
                      "tabelle": {"Format": "4:5 oder 1:1",
                                  "Caption": "70–125 Zeichen (Reichweite) · 150–300 Wörter (informativ) · max. 2.200 Zeichen",
                                  "Hashtags": "bis zu 5"},
-                     "verhaeltnis": "4:5", "safezone": "", **_CAPTION_IG, "ueberschrift_max": None, "hashtags_max": 5},
+                     "verhaeltnis": "4:5", **_CAPTION_IG, "ueberschrift_max": None, "hashtags_max": 5},
     "ig_story": {"plattform": "Instagram", "art": "Story",
                  "tabelle": {"Format": "9:16", "Caption": "keine"},
-                 "verhaeltnis": "9:16", "safezone": "", **_STORY, "ueberschrift_max": None},
+                 "verhaeltnis": "9:16", **_STORY, "ueberschrift_max": None},
     "fb_feed": {"plattform": "Facebook", "art": "Feed",
                 "tabelle": {"Format": "1:1 oder 4:5", "Caption": "ca. 80 Zeichen (Engagement) · 100–250 Wörter (Angebote) · max. 63.206 Zeichen",
                             "Hashtags": "bis zu 5"},
-                "verhaeltnis": "4:5", "safezone": "", **_CAPTION_FB, "ueberschrift_max": None, "hashtags_max": 5},
+                "verhaeltnis": "4:5", **_CAPTION_FB, "ueberschrift_max": None, "hashtags_max": 5},
     "fb_karussell": {"plattform": "Facebook", "art": "Karussell",
                      "tabelle": {"Format": "1:1 oder 4:5",
                                  "Caption": "ca. 80 Zeichen (Engagement) · 100–250 Wörter (Angebote) · max. 63.206 Zeichen",
                                  "Hashtags": "bis zu 5"},
-                     "verhaeltnis": "4:5", "safezone": "", **_CAPTION_FB, "ueberschrift_max": None, "hashtags_max": 5},
+                     "verhaeltnis": "4:5", **_CAPTION_FB, "ueberschrift_max": None, "hashtags_max": 5},
     "fb_story": {"plattform": "Facebook", "art": "Story",
                  "tabelle": {"Format": "9:16", "Caption": "keine"},
-                 "verhaeltnis": "9:16", "safezone": "", **_STORY, "ueberschrift_max": None},
+                 "verhaeltnis": "9:16", **_STORY, "ueberschrift_max": None},
 }
 OVERLAY_MODUS = os.environ.get("OVERLAY_MODUS", "optional")
 BILDSTIL = "realistisches, glaubwürdiges Foto"
@@ -131,7 +114,7 @@ def sk(basis: str, i: int, j: int = 0) -> str:
     return f"{basis}_{i}" if not j else f"{basis}_{i}_s{j}"
 
 
-def karussell_slides(post: dict, ctx: dict) -> list:
+def karussell_slides(post: dict) -> list:
     slides = [s for s in (post.get("slides") or []) if isinstance(s, dict)][:KARUSSELL_MAX]
     if not slides:
         slides = [{"headline": post.get("headline", ""), "bild_prompt": post.get("bild_prompt", "")}]
@@ -211,7 +194,7 @@ def spec_fuer(key: str, verhaeltnis: str = "") -> dict:
 def plattform_vorgaben(key: str, verhaeltnis: str = "") -> dict:
     spec = spec_fuer(key, verhaeltnis)
     return {k: spec.get(k) for k in ("plattform", "art", "verhaeltnis", "primaertext_min", "primaertext_max",
-                                     "caption_empfehlung", "ueberschrift_max", "hashtags_max", "safezone")}
+                                     "caption_empfehlung", "ueberschrift_max", "hashtags_max")}
 
 
 def bild_erforderlich(content_type: str) -> bool:
@@ -542,7 +525,7 @@ def karussell_bilder_alle(profile: dict, ctx: dict, posts: list, plattform: str)
     for i, post in enumerate(posts):
         if post is None:
             continue
-        slides = karussell_slides(post, ctx)
+        slides = karussell_slides(post)
         for j in range(len(slides)):
             if (st.session_state.get(sk("bildquelle", i, j), "ki") == "ki"
                     and not st.session_state.get(sk("ki_bild", i, j))):
@@ -565,7 +548,7 @@ def karussell_bilder_alle(profile: dict, ctx: dict, posts: list, plattform: str)
                 st.session_state[sk("ki_fehler", i, j)] = str(e)
 
 
-def karussell_bilder_erzeugen(i: int, slides: list, profile: dict, ctx: dict, post: dict, plattform: str):
+def karussell_bilder_erzeugen(i: int, profile: dict, ctx: dict, post: dict, plattform: str):
     karussell_bilder_alle(profile, ctx, [post if n == i else None for n in range(i + 1)], plattform)
 
 
@@ -592,14 +575,14 @@ def karussell_steuerung(i: int, j: int, slides: list, profile: dict, ctx: dict, 
         if st.button(f"✨ KI-Bilder für alle Karten erzeugen ({fehlend} fehlen)", key=f"slides_erzeugen_{i}",
                      width="stretch"):
             with st.spinner(f"Erzeuge {fehlend} Bilder …"):
-                karussell_bilder_erzeugen(i, slides, profile, ctx, post, plattform)
+                karussell_bilder_erzeugen(i, profile, ctx, post, plattform)
             st.rerun()
 
 
 @st.cache_data(max_entries=300, show_spinner=False)
 def _werbebild_cache(basis_bytes: bytes, headline: str, plattform: str, ci_farbe: str, ci_farbe2: str,
                      schrift_name: str, logo_pfad: str, schrift_datei: str, logo_stil: str,
-                     version: int, verhaeltnis: str = "", textflaeche: bool = False, ki_bild: bool = False,
+                     verhaeltnis: str = "", textflaeche: bool = False, ki_bild: bool = False,
                      flaeche_deckkraft: int = 100) -> bytes:
     return werbebild.erstelle_werbebild(
         basis_bytes, headline=headline, plattform_format=plattform, ci_farbe=ci_farbe,
@@ -625,7 +608,7 @@ def werbebild_fuer(i: int, j: int, basis_bytes: bytes, headline: str, plattform:
         basis_bytes, headline if text else "", plattform,
         profile.get("ci_farbe") or "#C9532E", profile.get("ci_farbe_sekundaer") or "",
         profile.get("ci_schrift") or "", profile.get("logo_path") or "", profile.get("ci_schrift_datei") or "",
-        st.session_state.get(f"logo_{i}", "kachel"), werbebild.VERSION, verhaeltnis,
+        st.session_state.get(f"logo_{i}", "kachel"), verhaeltnis,
         st.session_state.get(f"textflaeche_{i}", False),
         st.session_state.get(sk("bildquelle", i, j), "ki") == "ki",
         st.session_state.get(f"deckkraft_{i}", 100))
@@ -778,7 +761,7 @@ def textelemente(post: dict, plattform_format: str) -> dict:
         return {"headline": post.get("headline", ""), "cta": post.get("cta", "")}
     caption = (post.get("post_text") or hinweise.trenne_hashtags(post.get("full_caption", ""))[0]).strip()
     if ist_karussell(plattform_format):
-        return {"karten": [{"headline": k["headline"], "text": k["text"]} for k in karussell_slides(post, {})],
+        return {"karten": [{"headline": k["headline"], "text": k["text"]} for k in karussell_slides(post)],
                 "caption": caption}
     return {"headline": post.get("headline", ""), "caption": caption}
 
@@ -794,7 +777,7 @@ def textelemente_uebernehmen(post: dict, neu: dict) -> dict:
         post["full_caption"] = neu["caption"] + "\n\n" + " ".join(tags) if tags else neu["caption"]
     if "karten" in neu:
         post["slides"] = [{**alt, "headline": n["headline"], "text": n["text"]}
-                          for alt, n in zip(karussell_slides(post, {}), neu["karten"])]
+                          for alt, n in zip(karussell_slides(post), neu["karten"])]
     return post
 
 
@@ -967,7 +950,7 @@ def ideen_direkt_erzeugen(ctx: dict):
             {"role": "assistant", "content": f"⚠️ Ideen konnten nicht erzeugt werden: {e}"})
 
 
-def generiere_vorschlaege_basis(profile: dict, context: dict) -> dict:
+def generiere_vorschlaege_basis(context: dict) -> dict:
     daten = basis_daten(context)
     client = _get_openai_client()
     antwort = client.chat.completions.create(
@@ -981,7 +964,7 @@ def generiere_vorschlaege_basis(profile: dict, context: dict) -> dict:
             "anzahl_posts": len(posts), "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
 
 
-def basis_aufbereiten(client, post: dict, spec: dict, context: dict, profile: dict = None) -> dict:
+def basis_aufbereiten(post: dict, spec: dict, context: dict) -> dict:
     tags = [t if str(t).startswith("#") else f"#{t}" for t in (post.get("hashtags") or [])]
     text = hart_kuerzen(post.get("post_text") or "", spec.get("primaertext_max"))
     return {"full_caption": text, "original_text": post.get("post_text") or "", "hashtags_liste": tags,
@@ -1000,7 +983,7 @@ def erzeuge_vorschlaege_komplett(profile: dict, context: dict, bisherige_aspekte
             for p in data.get("posts", []):
                 p["ab_variante"] = "A"
             try:
-                daten_b = generiere_vorschlaege_basis(profile, context)
+                daten_b = generiere_vorschlaege_basis(context)
             except Exception as e:
                 daten_b = {"posts": []}
                 st.session_state["eval_fehler"] = str(e)
@@ -1017,8 +1000,8 @@ def erzeuge_vorschlaege_komplett(profile: dict, context: dict, bisherige_aspekte
     text = f"Passe Texte an die Vorgaben an{' und erstelle ' + str(len(posts)) + ' Bilder' if mit_bildern else ''} …"
     with st.spinner(text):
         with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, len(posts))) as pool:
-            text_jobs = {pool.submit(basis_aufbereiten if p.get("ab_variante") == "B" else passe_post_an_vorgaben,
-                                     client, p, spec, context, profile): i
+            text_jobs = {(pool.submit(basis_aufbereiten, p, spec, context) if p.get("ab_variante") == "B"
+                          else pool.submit(passe_post_an_vorgaben, client, p, spec, context, profile)): i
                          for i, p in enumerate(posts)}
             if mit_bildern and not ist_karussell(context.get("plattform_format")):
                 try:
@@ -1046,7 +1029,7 @@ def erzeuge_vorschlaege_komplett(profile: dict, context: dict, bisherige_aspekte
                     post.update({"full_caption": "", "post_text": "", "hashtags": [], "hashtags_string": ""})
                     post.pop("original_caption", None)
     if mit_bildern and ist_karussell(context.get("plattform_format")):
-        anzahl = sum(len(karussell_slides(p, context)) for p in posts)
+        anzahl = sum(len(karussell_slides(p)) for p in posts)
         with st.spinner(f"Erstelle {anzahl} Bilder für {len(posts)} Karussells – das dauert etwa "
                         f"{max(1, round(anzahl / 12))}–{max(2, round(anzahl / 8))} Minuten …"):
             try:
@@ -1200,7 +1183,7 @@ def zeige_ueberarbeiten(i: int, profile: dict, ctx: dict, post: dict, spec: dict
                          width="stretch", disabled=not wunsch.strip()):
                 j = int(st.session_state.get(f"slide_{i}", 0)) if ist_karussell(plattform) else 0
                 if ist_karussell(plattform):
-                    karten = karussell_slides(post, ctx)
+                    karten = karussell_slides(post)
                     j = min(j, len(karten) - 1)
                     post = karten_post(post, karten, j)
                 prompt = baue_bild_prompt(profile, ctx, post, wunsch)
@@ -2608,7 +2591,7 @@ def render_vorschlaege_page():
             score = post.get("markenpassung")
             col = cols[i % len(cols)]
             karussell = ist_karussell(plattform)
-            slides = karussell_slides(post, ctx) if karussell else []
+            slides = karussell_slides(post) if karussell else []
             j = min(int(st.session_state.get(f"slide_{i}", 0)), max(0, len(slides) - 1)) if karussell else 0
             k = (lambda basis, _i=i, _j=j: sk(basis, _i, _j))
             standard_hl = slides[j]["headline"] if karussell else standard_headline(post, ctx)
