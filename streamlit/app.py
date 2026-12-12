@@ -237,16 +237,6 @@ def stylesheet_laden() -> str:
 st.html(stylesheet_laden())
 
 
-try:
-    _ev = str(st.query_params.get("evaluation", "")).lower()
-except Exception:
-    _ev = ""
-if _ev in ("1", "true", "ja"):
-    st.session_state.evaluation = True
-elif _ev in ("0", "false", "nein"):
-    st.session_state.evaluation = False
-
-
 if "user_id" not in st.session_state:
     st.session_state.user_id = None
 if "page" not in st.session_state:
@@ -484,24 +474,9 @@ def standard_headline(post: dict, context: dict = None) -> str:
     return (post.get("headline") or angebot or post.get("aspekt") or "").strip()
 
 
-def basis_daten(context: dict) -> dict:
-    wirkung = WIRKUNGSEBENEN.get(context.get("wirkungsebene"))
-    typ = CONTENTTYP_OPTIONEN.get(context.get("inhaltlicher_contenttyp"))
-    return {**context, "wirkung_label": wirkung["label"] if wirkung else "",
-            "contenttyp_label": typ[0] if typ else "",
-            "plattform_vorgaben": plattform_vorgaben(context.get("plattform_format", "ig_feed"), verhaeltnis_aus(context))}
-
-
-def neutrales_profil(profile: dict) -> dict:
-    return {**profile, "ci_farbe": "neutral", "ci_farbe_sekundaer": "", "ci_schrift": "", "ci_schrift_datei": "",
-            "logo_path": ""}
-
-
 def baue_bild_prompt(profile: dict, context: dict, post: dict, aenderungswunsch: str = "") -> str:
     if post.get("ab_variante") == "B":
-        daten = basis_daten(context)
-        karte = post.get("serie", {}).get("position", "") if isinstance(post.get("serie"), dict) else ""
-        return prompts.basis_bild_prompt(daten, karte) + (f" {aenderungswunsch.strip()}" if aenderungswunsch.strip() else "")
+        return ab_bild_prompt(context, post, aenderungswunsch)
     ctx = {**context, "plattform_vorgaben": plattform_vorgaben(context.get("plattform_format", "ig_feed"), verhaeltnis_aus(context)),
            "bildstil": BILDSTIL}
     return prompts.bild_prompt(profile, ctx, post, aenderungswunsch, OVERLAY_MODUS)
@@ -969,27 +944,6 @@ def ideen_direkt_erzeugen(ctx: dict):
             {"role": "assistant", "content": f"⚠️ Ideen konnten nicht erzeugt werden: {e}"})
 
 
-def generiere_vorschlaege_basis(context: dict) -> dict:
-    daten = basis_daten(context)
-    client = _get_openai_client()
-    antwort = client.chat.completions.create(
-        model=OPENAI_MODEL, temperature=prompts.BASIS_TEMPERATUR, response_format={"type": "json_object"},
-        messages=[{"role": "user", "content": prompts.basis_text_prompt(daten)}])
-    roh = json.loads(antwort.choices[0].message.content or "{}")
-    posts = [p for p in (roh.get("posts") or []) if isinstance(p, dict)][:3]
-    return {"thema": context.get("thema", ""), "plattform_format": context.get("plattform_format", ""),
-            "content_type": context.get("content_type", ""), "ab_variante": "B",
-            "posts": [_post_formatieren(json.dumps(p, ensure_ascii=False), "", n + 1) for n, p in enumerate(posts)],
-            "anzahl_posts": len(posts), "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
-
-
-def basis_aufbereiten(post: dict, spec: dict, context: dict) -> dict:
-    tags = [t if str(t).startswith("#") else f"#{t}" for t in (post.get("hashtags") or [])]
-    text = hart_kuerzen(post.get("post_text") or "", spec.get("primaertext_max"))
-    return {"full_caption": text, "original_text": post.get("post_text") or "", "hashtags_liste": tags,
-            "headline": hart_kuerzen(standard_headline(post, context), spec.get("ueberschrift_max"))}
-
-
 def erzeuge_vorschlaege_komplett(profile: dict, context: dict, bisherige_aspekte=None) -> None:
     if context.get("content_type") == "idee":
         with st.spinner("Sammle Ideen …"):
@@ -999,16 +953,7 @@ def erzeuge_vorschlaege_komplett(profile: dict, context: dict, bisherige_aspekte
         data = generiere_vorschlaege(profile, context, anzahl=3, bisherige_aspekte=bisherige_aspekte)
         st.session_state.pop("eval_fehler", None)
         if st.session_state.get("evaluation") and isinstance(data, dict):
-            for p in data.get("posts", []):
-                p["ab_variante"] = "A"
-            try:
-                daten_b = generiere_vorschlaege_basis(context)
-            except Exception as e:
-                daten_b = {"posts": []}
-                st.session_state["eval_fehler"] = str(e)
-            for p in daten_b.get("posts", []):
-                p["ab_variante"] = "B"
-            data = {**data, "posts": data.get("posts", []) + daten_b.get("posts", []), "evaluation": True}
+            data = ab_varianten_ergaenzen(data, context)
     setze_vorschlaege(data, context)
     posts = data.get("posts", []) if isinstance(data, dict) else []
     if not posts:
@@ -2592,13 +2537,7 @@ def render_vorschlaege_page():
             pfad, _ = werbebild.finde_schriftdatei(profile.get("ci_schrift", ""), profile.get("ci_schrift_datei", ""))
             if (profile.get("ci_schrift") or profile.get("ci_schrift_datei")) and not pfad:
                 zeige_schrift_status(profile)
-        ansicht = None
-        if data.get("evaluation"):
-            ansicht = st.segmented_control("Variante", ["A", "B"], default="A", key="eval_ansicht",
-                                           format_func=lambda v: {"A": "Variante 1",
-                                                                  "B": "Variante 2"}[v]) or "A"
-            if st.session_state.get("eval_fehler"):
-                st.warning(f"Variante 2 konnte nicht erzeugt werden: {st.session_state['eval_fehler']}")
+        ansicht = ab_variante_waehlen() if data.get("evaluation") else None
         cols = st.columns(min(3, len([p for p in posts if not ansicht or p.get("ab_variante") == ansicht]) or 1))
 
         for i, post in enumerate(posts):
@@ -3294,6 +3233,78 @@ def render_profil_page():
         stand = (aktuell.get("profil_aktualisiert") or "")[:10]
         st.caption(f"Zuletzt aktualisiert: {datum_lang(stand)}" if stand else "Noch nie über dieses Formular aktualisiert.")
         zeige_schrift_status(aktuell)
+
+
+# --- A/B-VERGLEICH (Evaluation, nur aktiv mit ?evaluation=1) ---------------------------------
+try:
+    _ev = str(st.query_params.get("evaluation", "")).lower()
+except Exception:
+    _ev = ""
+if _ev in ("1", "true", "ja"):
+    st.session_state.evaluation = True
+elif _ev in ("0", "false", "nein"):
+    st.session_state.evaluation = False
+
+
+def basis_daten(context: dict) -> dict:
+    wirkung = WIRKUNGSEBENEN.get(context.get("wirkungsebene"))
+    typ = CONTENTTYP_OPTIONEN.get(context.get("inhaltlicher_contenttyp"))
+    return {**context, "wirkung_label": wirkung["label"] if wirkung else "",
+            "contenttyp_label": typ[0] if typ else "",
+            "plattform_vorgaben": plattform_vorgaben(context.get("plattform_format", "ig_feed"), verhaeltnis_aus(context))}
+
+
+def neutrales_profil(profile: dict) -> dict:
+    return {**profile, "ci_farbe": "neutral", "ci_farbe_sekundaer": "", "ci_schrift": "", "ci_schrift_datei": "",
+            "logo_path": ""}
+
+
+def ab_bild_prompt(context: dict, post: dict, aenderungswunsch: str = "") -> str:
+    daten = basis_daten(context)
+    karte = post.get("serie", {}).get("position", "") if isinstance(post.get("serie"), dict) else ""
+    return prompts.basis_bild_prompt(daten, karte) + (f" {aenderungswunsch.strip()}" if aenderungswunsch.strip() else "")
+
+
+def generiere_vorschlaege_basis(context: dict) -> dict:
+    daten = basis_daten(context)
+    client = _get_openai_client()
+    antwort = client.chat.completions.create(
+        model=OPENAI_MODEL, temperature=prompts.BASIS_TEMPERATUR, response_format={"type": "json_object"},
+        messages=[{"role": "user", "content": prompts.basis_text_prompt(daten)}])
+    roh = json.loads(antwort.choices[0].message.content or "{}")
+    posts = [p for p in (roh.get("posts") or []) if isinstance(p, dict)][:3]
+    return {"thema": context.get("thema", ""), "plattform_format": context.get("plattform_format", ""),
+            "content_type": context.get("content_type", ""), "ab_variante": "B",
+            "posts": [_post_formatieren(json.dumps(p, ensure_ascii=False), "", n + 1) for n, p in enumerate(posts)],
+            "anzahl_posts": len(posts), "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+
+
+def basis_aufbereiten(post: dict, spec: dict, context: dict) -> dict:
+    tags = [t if str(t).startswith("#") else f"#{t}" for t in (post.get("hashtags") or [])]
+    text = hart_kuerzen(post.get("post_text") or "", spec.get("primaertext_max"))
+    return {"full_caption": text, "original_text": post.get("post_text") or "", "hashtags_liste": tags,
+            "headline": hart_kuerzen(standard_headline(post, context), spec.get("ueberschrift_max"))}
+
+
+def ab_varianten_ergaenzen(data: dict, context: dict) -> dict:
+    for p in data.get("posts", []):
+        p["ab_variante"] = "A"
+    try:
+        daten_b = generiere_vorschlaege_basis(context)
+    except Exception as e:
+        daten_b = {"posts": []}
+        st.session_state["eval_fehler"] = str(e)
+    for p in daten_b.get("posts", []):
+        p["ab_variante"] = "B"
+    return {**data, "posts": data.get("posts", []) + daten_b.get("posts", []), "evaluation": True}
+
+
+def ab_variante_waehlen() -> str:
+    ansicht = st.segmented_control("Variante", ["A", "B"], default="A", key="eval_ansicht",
+                                   format_func=lambda v: {"A": "Variante 1", "B": "Variante 2"}[v]) or "A"
+    if st.session_state.get("eval_fehler"):
+        st.warning(f"Variante 2 konnte nicht erzeugt werden: {st.session_state['eval_fehler']}")
+    return ansicht
 
 
 if st.session_state.user_id is None:

@@ -780,6 +780,7 @@ FAKTENCHECK_SYSTEM = (
 )
 
 
+# --- A/B-VERGLEICH (Evaluation, nur aktiv mit ?evaluation=1) ---------------------------------
 BASIS_TEMPERATUR = 0.8
 
 

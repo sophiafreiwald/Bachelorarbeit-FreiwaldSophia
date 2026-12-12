@@ -276,9 +276,7 @@ def erstelle_werbebild(bild_bytes: bytes, headline: str = "", plattform_format: 
     basis = ImageOps.exif_transpose(Image.open(io.BytesIO(bild_bytes))).convert("RGB")
     bild = ImageOps.fit(basis, (breite, hoehe), method=Image.LANCZOS, centering=(0.5, 0.5))
     if ci_farbe == "neutral":
-        ausschnitt = bild.crop((breite // 4, hoehe // 3, breite * 3 // 4, hoehe * 2 // 3))
-        mitte = ausschnitt.resize((1, 1), Image.BOX).getpixel((0, 0))
-        primaer = max([(255, 255, 255), (26, 24, 22)], key=lambda c: kontrast(c, mitte))
+        primaer = neutrale_textfarbe(bild)
     else:
         primaer = _hex_zu_rgb(ci_farbe)
     sekundaer = _hex_zu_rgb(ci_farbe_sekundaer) if ci_farbe_sekundaer else None
@@ -293,3 +291,11 @@ def erstelle_werbebild(bild_bytes: bytes, headline: str = "", plattform_format: 
     out = io.BytesIO()
     bild.save(out, format="JPEG", quality=90)
     return out.getvalue()
+
+
+# --- A/B-VERGLEICH (Evaluation, nur aktiv mit ?evaluation=1) ---------------------------------
+def neutrale_textfarbe(bild):
+    breite, hoehe = bild.size
+    ausschnitt = bild.crop((breite // 4, hoehe // 3, breite * 3 // 4, hoehe * 2 // 3))
+    mitte = ausschnitt.resize((1, 1), Image.BOX).getpixel((0, 0))
+    return max([(255, 255, 255), (26, 24, 22)], key=lambda c: kontrast(c, mitte))
