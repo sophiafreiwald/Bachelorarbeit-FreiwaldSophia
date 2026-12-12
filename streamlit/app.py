@@ -373,7 +373,6 @@ def _post_formatieren(raw: str, aspekt: str, nummer: int) -> dict:
         "headline": str(p.get("headline") or ""),
         "post_text": text,
         "hashtags": hashtags,
-        "hashtags_string": " ".join(hashtags),
         "full_caption": text + "\n\n" + " ".join(hashtags) if hashtags else text,
         "cta": str(p.get("cta") or ""),
         "bild_prompt": str(p.get("bild_prompt") or ""),
@@ -404,24 +403,18 @@ def erzeuge_beitraege(payload: dict) -> dict:
         "thema": payload.get("thema") or "",
         "kommunikationsziel": payload.get("kommunikationsziel") or "",
         "inhaltlicher_contenttyp": payload.get("inhaltlicher_contenttyp") or "",
-        "contenttyp_quelle": payload.get("contenttyp_quelle") or "",
         "content_type": payload.get("content_type") or "",
         "plattform_format": payload.get("plattform_format") or "",
-        "anzahl_posts": len(posts),
         "posts": posts,
-        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
 
 
 def generiere_vorschlaege(profile: dict, context: dict, anzahl: int = 3, bisherige_aspekte=None) -> dict:
-    import random
-
     payload = {
         "thema": context.get("thema", ""),
         "wirkungsebene": context.get("wirkungsebene", ""),
         "kommunikationsziel": context.get("kommunikationsziel", "Bekanntheit"),
         "inhaltlicher_contenttyp": context.get("inhaltlicher_contenttyp", ""),
-        "contenttyp_quelle": context.get("contenttyp_quelle", ""),
         "klaerungen": context.get("klaerungen", []),
         "content_type": context.get("content_type", "beides"),
         "plattform_format": context.get("plattform_format", "ig_feed"),
@@ -430,7 +423,6 @@ def generiere_vorschlaege(profile: dict, context: dict, anzahl: int = 3, bisheri
         "personen_im_bild": context.get("personen_im_bild"),
         "anzahl_posts": anzahl,
         "bisherige_aspekte": bisherige_aspekte or [],
-        "varianten_seed": random.randint(1, 1_000_000),
         "unternehmensname": profile.get("unternehmensname", ""),
         "branche": profile.get("branche", ""),
         "tone_of_voice": profile.get("tone_of_voice", "Professionell"),
@@ -438,10 +430,8 @@ def generiere_vorschlaege(profile: dict, context: dict, anzahl: int = 3, bisheri
         "anrede": profile.get("anrede", "Sie"),
         "strategie": profile.get("strategie", ""),
         "positionierung": profile.get("positionierung", ""),
-        "fakten": prompts.profil_fakten_text(profile),
         "stilbeispiel": profile.get("stilbeispiel", ""),
         "ci_besonderheiten": profile.get("ci_besonderheiten", ""),
-        "pflicht_hashtags": hinweise.pflicht_hashtags(profile),
         "hashtag_regel": hinweise.hashtag_regel_gilt(context.get("plattform_format", "ig_feed")),
         "hashtag_anzahl": hinweise.HASHTAG_ANZAHL,
         "automatische_hashtags": (hinweise.feste_hashtags(profile) + hinweise.pflicht_hashtags(profile)
@@ -816,7 +806,7 @@ def selbstpruefung(client, post: dict, context: dict, profile: dict) -> dict:
         spec = spec_fuer(plattform, verhaeltnis_aus(context))
         neu = textelemente_ueberarbeiten(client, elemente, feedback, profile, context,
                                          headline_max=spec.get("ueberschrift_max"))
-        return {**textelemente_uebernehmen(post, neu), "selbstpruefung": {**feedback, "vorher": elemente}}
+        return {**textelemente_uebernehmen(post, neu), "selbstpruefung": feedback}
     except Exception:
         return post
 
@@ -826,27 +816,20 @@ def passe_post_an_vorgaben(client, post: dict, spec: dict, context: dict, profil
         post = {**post, "slides": karten_sicherstellen(client, post, context, profile or {})}
     post = selbstpruefung(client, post, context, profile or {})
     if ohne_caption(context.get("plattform_format")):
-        ergebnis = {"full_caption": "", "post_text": "", "hashtags": [], "hashtags_string": "", "original_text": "",
+        ergebnis = {"full_caption": "", "post_text": "", "hashtags": [], "original_text": "",
                     "headline": text_auf_limit_bringen(client, standard_headline(post, context), None,
                                                        spec.get("ueberschrift_max"), "Überschrift")}
         if post.get("selbstpruefung"):
             ergebnis["selbstpruefung"] = post["selbstpruefung"]
         return profilvorgaben_durchsetzen(client, ergebnis, post, profile, spec)
-    regel = hinweise.hashtag_regel_gilt(context.get("plattform_format"))
-    if regel:
-        roh_text, tags_im_text = hinweise.trenne_hashtags(post.get("post_text") or post.get("full_caption", ""))
-        vorschlaege = [t if str(t).startswith("#") else f"#{t}" for t in (post.get("hashtags") or [])] + tags_im_text
-        text = text_auf_limit_bringen(client, roh_text, spec.get("primaertext_min"), spec.get("primaertext_max"),
-                                      "Primärtext (Caption) ohne Hashtags", None,
-                                      headline=standard_headline(post, context))
-        text = hinweise.trenne_hashtags(text)[0]
-        ergebnis = {"full_caption": text, "hashtags_liste": hinweise.hashtags_aufbauen(profile or {}, vorschlaege),
-                    "original_text": roh_text}
-    else:
-        ergebnis = {"full_caption": text_auf_limit_bringen(
-            client, post.get("full_caption", ""), spec.get("primaertext_min"), spec.get("primaertext_max"),
-            "Primärtext (Caption)", spec.get("hashtags_max"), headline=standard_headline(post, context)),
-            "original_text": post.get("full_caption", "")}
+    roh_text, tags_im_text = hinweise.trenne_hashtags(post.get("post_text") or post.get("full_caption", ""))
+    vorschlaege = [t if str(t).startswith("#") else f"#{t}" for t in (post.get("hashtags") or [])] + tags_im_text
+    text = text_auf_limit_bringen(client, roh_text, spec.get("primaertext_min"), spec.get("primaertext_max"),
+                                  "Primärtext (Caption) ohne Hashtags", None,
+                                  headline=standard_headline(post, context))
+    text = hinweise.trenne_hashtags(text)[0]
+    ergebnis = {"full_caption": text, "hashtags_liste": hinweise.hashtags_aufbauen(profile or {}, vorschlaege),
+                "original_text": roh_text}
     ergebnis["headline"] = text_auf_limit_bringen(
         client, standard_headline(post, context), None, spec.get("ueberschrift_max"), "Überschrift",
     )
@@ -990,7 +973,7 @@ def erzeuge_vorschlaege_komplett(profile: dict, context: dict, bisherige_aspekte
                     post["original_caption"] = post.get("full_caption", "")
                 post.update(angepasst)
                 if ohne_caption(context.get("plattform_format")):
-                    post.update({"full_caption": "", "post_text": "", "hashtags": [], "hashtags_string": ""})
+                    post.update({"full_caption": "", "post_text": "", "hashtags": []})
                     post.pop("original_caption", None)
     if mit_bildern and ist_karussell(context.get("plattform_format")):
         anzahl = sum(len(karussell_slides(p)) for p in posts)
@@ -1255,7 +1238,7 @@ def website_text_abrufen(url: str) -> str:
     sitzung.max_redirects = 5
     try:
         antwort = sitzung.get(url, timeout=20, allow_redirects=True, headers={
-            "User-Agent": "Mozilla/5.0 (compatible; ContentEngine-Faktencheck/1.0)",
+            "User-Agent": "Mozilla/5.0 (compatible; ContentEngine/1.0)",
             "Accept-Language": "de-DE,de;q=0.9"})
         antwort.raise_for_status()
     except requests.exceptions.RequestException:
@@ -1443,8 +1426,7 @@ CONTENTTYP_FRAGE = {"Du": "Worum geht es in deinem Beitrag inhaltlich?",
                     "Sie": "Worum geht es in Ihrem Beitrag inhaltlich?"}
 
 _FRAGE_FALLBACK = {
-    "thema": {"frage": "Worum soll es in dem Beitrag gehen – gibt es einen Anlass?", "vorschlaege": [],
-              "empfehlung": None, "begruendung": ""},
+    "thema": {"frage": "Worum soll es in dem Beitrag gehen – gibt es einen Anlass?", "vorschlaege": []},
 }
 
 
@@ -1541,7 +1523,7 @@ def frage_stellen(schritt: str, neue_ideen: bool = False):
                            p["user"], temperatur=1.0)
             vorschlaege = [str(v).strip() for v in (roh.get("vorschlaege") or []) if str(v).strip()][:4]
         frage = {"frage": str(roh.get("frage") or _FRAGE_FALLBACK[schritt]["frage"]),
-                 "vorschlaege": vorschlaege, "empfehlung": None, "begruendung": ""}
+                 "vorschlaege": vorschlaege}
     except Exception as e:
         frage = dict(_FRAGE_FALLBACK[schritt])
         frage["frage"] += f" (Hinweis: KI nicht erreichbar – {e})"
@@ -1626,10 +1608,9 @@ def klaerung_beantworten(antwort: str, mit_auswertung: bool = True):
         pass
 
 
-def contenttyp_festlegen(typ: str, quelle: str):
+def contenttyp_festlegen(typ: str):
     ctx = st.session_state.chat_context
     ctx["inhaltlicher_contenttyp"] = typ
-    ctx["contenttyp_quelle"] = quelle
     chip_antwort(f"Inhalt: {CONTENTTYP_OPTIONEN[typ][0]}.")
 
 
@@ -1657,8 +1638,6 @@ def dialog_freitext(text: str):
         wert = roh.get(feld)
         if isinstance(wert, str) and wert.strip() and (erlaubt is None or wert in erlaubt):
             ctx[feld] = wert.strip()
-            if feld == "inhaltlicher_contenttyp":
-                ctx["contenttyp_quelle"] = "manuell"
     if ctx.get("kommunikationsziel") in ZIEL_OPTIONEN:
         ctx["wirkungsebene"] = prompts.wirkungsebene_zu_ziel(ctx["kommunikationsziel"])
     if schritt == "modus":
@@ -1691,8 +1670,6 @@ def angabe_aendern(schritt: str):
         ctx.get("fragen", {}).pop("wirkungsebene", None)
     if schritt == "plattform_format":
         ctx.pop("content_type", None)
-    if schritt == "inhaltlicher_contenttyp":
-        ctx.pop("contenttyp_quelle", None)
 
 
 def pruefe_und_generiere(erzwingen: bool = False):
@@ -2363,11 +2340,8 @@ def render_chat_page():
                 if vorschlaege:
                     spalten = st.columns(len(vorschlaege) + (1 if schritt == "thema" else 0))
                     for n, (col, wert) in enumerate(zip(spalten, vorschlaege)):
-                        empfohlen = wert == frage.get("empfehlung")
                         with col:
-                            if st.button(f"★ {wert}" if empfohlen else wert, key=f"antwort_{schritt}_{n}",
-                                         type="primary" if empfohlen else "secondary", width="stretch",
-                                         help="Empfehlung der Content-Engine" if empfohlen else None):
+                            if st.button(wert, key=f"antwort_{schritt}_{n}", type="secondary", width="stretch"):
                                 dialog_antwort_waehlen(schritt, wert)
                                 st.rerun()
                     if schritt == "thema":
@@ -2406,7 +2380,7 @@ def render_chat_page():
                     erklaerung = CONTENTTYP_TEXT_SIE.get(typ, erklaerung) if _anrede_dialog() == "Sie" else erklaerung
                     with col:
                         if st.button(label, key=f"contenttyp_wahl_{typ}", width="stretch"):
-                            contenttyp_festlegen(typ, "manuell")
+                            contenttyp_festlegen(typ)
                             st.rerun()
                         st.caption(erklaerung)
 
@@ -2456,13 +2430,11 @@ def render_chat_page():
             st.rerun()
 
 
-def _bild_platzhalter(text: str, score=None):
-    badge = f'<div class="ce-score-badge">● {html.escape(str(score))} Markenpassung</div>' if score is not None else ""
+def _bild_platzhalter(text: str):
     st.html(
         f"""
         <div class="ce-card-image">
           <div class="ce-bild-symbol"></div>
-          {badge}
         </div>
         <div style="text-align:center; font-size:11px; color:var(--ink-soft); margin-top:-6px;">{html.escape(text)}</div>
         """
@@ -2546,7 +2518,6 @@ def render_vorschlaege_page():
             nummer = post.get("aspekt_nummer", i + 1)
             aspekt = post.get("aspekt", "")
             caption = post.get("full_caption", "")
-            score = post.get("markenpassung")
             col = cols[i % len(cols)]
             karussell = ist_karussell(plattform)
             slides = karussell_slides(post) if karussell else []
@@ -2606,16 +2577,14 @@ def render_vorschlaege_page():
                         elif fertiges_bild:
                             st.image(fertiges_bild, width='stretch')
                             zeige_bildmodell(k("ki_modell"), bild_quelle_feld)
-                            if score is not None:
-                                st.caption(f"● {score} Markenpassung")
                         elif bild_quelle_feld == "upload":
-                            _bild_platzhalter("Eigenes Foto unten hochladen – der Text kommt automatisch drauf", score)
+                            _bild_platzhalter("Eigenes Foto unten hochladen – der Text kommt automatisch drauf")
                         elif st.session_state.get(k("ki_fehler")):
-                            _bild_platzhalter("KI-Bild fehlgeschlagen – unten erneut versuchen", score)
+                            _bild_platzhalter("KI-Bild fehlgeschlagen – unten erneut versuchen")
                             with st.expander("Fehlerdetails"):
                                 st.caption(st.session_state[k("ki_fehler")])
                         else:
-                            _bild_platzhalter("Noch kein KI-Bild", score)
+                            _bild_platzhalter("Noch kein KI-Bild")
 
                     if karussell and mit_bild:
                         karussell_steuerung(i, j, slides, profile, ctx, post, plattform)
@@ -3275,8 +3244,7 @@ def generiere_vorschlaege_basis(context: dict) -> dict:
     posts = [p for p in (roh.get("posts") or []) if isinstance(p, dict)][:3]
     return {"thema": context.get("thema", ""), "plattform_format": context.get("plattform_format", ""),
             "content_type": context.get("content_type", ""), "ab_variante": "B",
-            "posts": [_post_formatieren(json.dumps(p, ensure_ascii=False), "", n + 1) for n, p in enumerate(posts)],
-            "anzahl_posts": len(posts), "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+            "posts": [_post_formatieren(json.dumps(p, ensure_ascii=False), "", n + 1) for n, p in enumerate(posts)]}
 
 
 def basis_aufbereiten(post: dict, spec: dict, context: dict) -> dict:

@@ -444,18 +444,6 @@ button[data-variant="pills"][data-selected="true"] * {
   margin: -1rem -1rem 12px -1rem;
 }
 
-.ce-score-badge {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  background: var(--weiss);
-  border-radius: 8px;
-  padding: 4px 9px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--oliv-dunkel);
-}
-
 .ce-monat {
   text-align: center;
   font-family: "Space Grotesk",sans-serif;

@@ -152,7 +152,7 @@ _RECHTSFORMEN = re.compile(r"\b(gmbh|mbh|ug|ag|kg|ohg|gbr|e\.?\s?k\.?|e\.?\s?v\.
 
 
 def hashtag_regel_gilt(plattform_format: str) -> bool:
-    return str(plattform_format or "").endswith(("_feed", "_karussell", "_reels"))
+    return str(plattform_format or "").endswith(("_feed", "_karussell"))
 
 
 def als_hashtag(text: str) -> str:
